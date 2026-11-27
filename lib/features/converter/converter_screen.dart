@@ -13,7 +13,8 @@ class ConverterScreen extends StatelessWidget {
     return ToolScaffold<ConverterProvider>(
       title: 'Video Converter',
       infoIcon: Icons.swap_horiz_rounded,
-      infoText: 'Convert videos between MP4, MKV, MOV, WEBM and AVI. '
+      infoText:
+          'Convert videos between MP4, MKV, MOV, WEBM and AVI. '
           'MP4 works on almost every device.',
       progressMessage: 'Converting video...',
       children: (context, p) => [
@@ -60,6 +61,7 @@ class ConverterScreen extends StatelessWidget {
               filePath: p.outputPath!,
               onSave: p.saveToGallery,
               onShare: p.share,
+              onEdit: p.discardResult,
             ),
           ),
         ],

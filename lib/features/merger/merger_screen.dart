@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/merger_provider.dart';
 import '../../widgets/video_thumbnail.dart';
 import '../../widgets/progress_overlay.dart';
-import '../../widgets/video_preview.dart';
+import '../../widgets/tool_widgets.dart' show ResultPanel;
 
 class MergerScreen extends StatelessWidget {
   const MergerScreen({super.key});
@@ -36,6 +36,7 @@ class MergerScreen extends StatelessWidget {
                 _buildBody(context, provider),
                 if (provider.state == ProcessingState.processing)
                   ProgressOverlay(
+                    onCancel: provider.cancel,
                     progress: provider.progress,
                     message: 'Merging videos...',
                   ),
@@ -129,7 +130,13 @@ class MergerScreen extends StatelessWidget {
           if (provider.state == ProcessingState.done &&
               provider.outputPath != null) ...[
             const SizedBox(height: 24),
-            _ResultSection(provider: provider),
+            ResultPanel(
+              title: 'Merged video ready',
+              filePath: provider.outputPath!,
+              onSave: provider.saveToGallery,
+              onShare: provider.share,
+              onEdit: provider.discardResult,
+            ),
           ],
 
           // Error message
@@ -139,118 +146,6 @@ class MergerScreen extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _ResultSection extends StatefulWidget {
-  final MergerProvider provider;
-  const _ResultSection({required this.provider});
-
-  @override
-  State<_ResultSection> createState() => _ResultSectionState();
-}
-
-class _ResultSectionState extends State<_ResultSection> {
-  bool _showPreview = false;
-  bool _saving = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.green.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.green.withOpacity(0.3)),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.check_circle_rounded,
-                color: Colors.green,
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Merge Complete!',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.green,
-                      ),
-                    ),
-                    Text(
-                      'Your videos have been merged successfully.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => setState(() => _showPreview = !_showPreview),
-          icon: Icon(
-            _showPreview
-                ? Icons.visibility_off_rounded
-                : Icons.play_circle_outline_rounded,
-          ),
-          label: Text(_showPreview ? 'Hide Preview' : 'Preview'),
-        ),
-        if (_showPreview) ...[
-          const SizedBox(height: 12),
-          VideoPreview(filePath: widget.provider.outputPath!),
-        ],
-        const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: _saving
-              ? null
-              : () async {
-                  setState(() => _saving = true);
-                  final ok = await widget.provider.saveToGallery();
-                  setState(() => _saving = false);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          ok ? 'Saved to gallery!' : 'Failed to save.',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  }
-                },
-          icon: _saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.save_alt_rounded),
-          label: const Text('Save to Gallery'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(double.infinity, 52),
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => widget.provider.share(),
-          icon: const Icon(Icons.share_rounded),
-          label: const Text('Share'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 52),
-          ),
-        ),
-      ],
     );
   }
 }

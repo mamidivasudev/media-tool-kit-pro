@@ -66,7 +66,11 @@ enum AudioFormat {
   final String mimeType;
   final bool usesBitrate;
   const AudioFormat(
-      this.label, this.extension, this.mimeType, this.usesBitrate);
+    this.label,
+    this.extension,
+    this.mimeType,
+    this.usesBitrate,
+  );
 }
 
 /// How a video can be rotated or flipped.
@@ -82,9 +86,25 @@ enum RotateOption {
   const RotateOption(this.label, this.filter);
 }
 
+/// State shared by the asynchronous steps of one export.
+class MediaJob {
+  bool cancelled = false;
+  String error = '';
+  int? sessionId;
+
+  Future<T> run<T>(Future<T> Function() action) =>
+      runZoned(action, zoneValues: {MediaJob: this});
+
+  Future<void> cancel() async {
+    cancelled = true;
+    final id = sessionId;
+    if (id != null) await FFmpegKit.cancel(id);
+  }
+}
+
 /// Core FFmpeg service that wraps all FFmpeg operations.
 ///
-/// Only one job runs at a time. Every operation returns `true` on success.
+/// Each export carries its own cancellation and error state across steps.
 /// On failure, [lastError] holds a readable reason, and [wasCancelled] tells
 /// whether the user stopped the job.
 class FFmpegService {
@@ -93,9 +113,17 @@ class FFmpegService {
 
   static const _filePrefix = 'vtpro_';
 
-  String lastError = '';
-  bool wasCancelled = false;
-  bool _cancelRequested = false;
+  final _background = MediaJob();
+  MediaJob get _job => Zone.current[MediaJob] as MediaJob? ?? _background;
+  String get lastError => _job.error;
+  set lastError(String value) => _job.error = value;
+  bool get wasCancelled => _job.cancelled;
+
+  final _sessionName = 'vtpro_session_${DateTime.now().microsecondsSinceEpoch}';
+  Future<Directory> sessionDirectory() async {
+    final root = await getTemporaryDirectory();
+    return Directory(p.join(root.path, _sessionName)).create(recursive: true);
+  }
 
   // ─── Operations ───────────────────────────────────────────────────────────
 
@@ -111,8 +139,9 @@ class FFmpegService {
       infos.add(await probe(path));
     }
     final total = infos.fold<double>(0, (sum, i) => sum + i.durationSecs);
-    final compatible =
-        infos.every((i) => i.isConcatCompatibleWith(infos.first));
+    final compatible = infos.every(
+      (i) => i.isConcatCompatibleWith(infos.first),
+    );
 
     if (compatible) {
       final listFile = await _createConcatList(inputPaths);
@@ -129,7 +158,7 @@ class FFmpegService {
             'copy',
             '-movflags',
             '+faststart',
-            outputPath
+            outputPath,
           ],
           expectedSecs: total,
           onProgress: onProgress,
@@ -150,14 +179,20 @@ class FFmpegService {
     final filter = StringBuffer();
     for (var i = 0; i < inputPaths.length; i++) {
       args.addAll(['-i', inputPaths[i]]);
-      filter.write('[$i:v]scale=$w:$h:force_original_aspect_ratio=decrease,'
-          'pad=$w:$h:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v$i];');
+      filter.write(
+        '[$i:v]scale=$w:$h:force_original_aspect_ratio=decrease,'
+        'pad=$w:$h:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v$i];',
+      );
       if (infos[i].hasAudio) {
-        filter.write('[$i:a]aresample=44100,'
-            'aformat=sample_fmts=fltp:channel_layouts=stereo[a$i];');
+        filter.write(
+          '[$i:a]aresample=44100,'
+          'aformat=sample_fmts=fltp:channel_layouts=stereo[a$i];',
+        );
       } else {
-        filter.write('anullsrc=r=44100:cl=stereo,'
-            'atrim=duration=${infos[i].durationSecs.toStringAsFixed(3)}[a$i];');
+        filter.write(
+          'anullsrc=r=44100:cl=stereo,'
+          'atrim=duration=${infos[i].durationSecs.toStringAsFixed(3)}[a$i];',
+        );
       }
     }
     for (var i = 0; i < inputPaths.length; i++) {
@@ -192,7 +227,7 @@ class FFmpegService {
         '-an',
         '-movflags',
         '+faststart',
-        outputPath
+        outputPath,
       ],
       inputPath: inputPath,
       onProgress: onProgress,
@@ -210,7 +245,7 @@ class FFmpegService {
     final info = await probe(inputPath);
     if (!info.hasAudio) {
       lastError = 'This video has no audio track.';
-      wasCancelled = false;
+
       return false;
     }
     final codec = switch (format) {
@@ -242,10 +277,11 @@ class FFmpegService {
       final font = await _findFont();
       if (font == null) {
         lastError = 'No system font found to draw the clip numbers.';
-        wasCancelled = false;
+
         return false;
       }
-      overlayFilter = "drawtext=fontfile=$font:text='$overlayText':"
+      overlayFilter =
+          "drawtext=fontfile=$font:text='$overlayText':"
           'x=w-tw-w/30:y=h/30:fontsize=h/24:fontcolor=white:'
           'box=1:boxcolor=black@0.5:boxborderw=8';
     }
@@ -260,8 +296,7 @@ class FFmpegService {
         if (precise) ...[
           if (overlayFilter != null) ...['-vf', overlayFilter],
           ..._h264Args(),
-        ]
-        else ...[
+        ] else ...[
           '-c',
           'copy',
           '-avoid_negative_ts',
@@ -339,33 +374,33 @@ class FFmpegService {
       VideoFormat.mp4 || VideoFormat.mov => _h264Args(),
       VideoFormat.mkv => _h264Args(faststart: false),
       VideoFormat.webm => [
-          '-c:v',
-          'libvpx-vp9',
-          '-crf',
-          '33',
-          '-b:v',
-          '0',
-          '-deadline',
-          'realtime',
-          '-cpu-used',
-          '8',
-          '-row-mt',
-          '1',
-          '-c:a',
-          'libopus',
-          '-b:a',
-          '128k',
-        ],
+        '-c:v',
+        'libvpx-vp9',
+        '-crf',
+        '33',
+        '-b:v',
+        '0',
+        '-deadline',
+        'realtime',
+        '-cpu-used',
+        '8',
+        '-row-mt',
+        '1',
+        '-c:a',
+        'libopus',
+        '-b:a',
+        '128k',
+      ],
       VideoFormat.avi => [
-          '-c:v',
-          'mpeg4',
-          '-q:v',
-          '4',
-          '-c:a',
-          'libmp3lame',
-          '-b:a',
-          '192k',
-        ],
+        '-c:v',
+        'mpeg4',
+        '-q:v',
+        '4',
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '192k',
+      ],
     };
     return _run(
       ['-i', inputPath, ...codec, outputPath],
@@ -510,20 +545,17 @@ class FFmpegService {
     required String outputPath,
     required double atSecs,
   }) {
-    return _run(
-      [
-        '-ss',
-        _formatTime(atSecs),
-        '-i',
-        inputPath,
-        '-frames:v',
-        '1',
-        '-q:v',
-        '2',
-        outputPath
-      ],
-      inputPath: inputPath,
-    );
+    return _run([
+      '-ss',
+      _formatTime(atSecs),
+      '-i',
+      inputPath,
+      '-frames:v',
+      '1',
+      '-q:v',
+      '2',
+      outputPath,
+    ], inputPath: inputPath);
   }
 
   /// Runs any FFmpeg command. Used by [ImageService].
@@ -532,11 +564,12 @@ class FFmpegService {
     String? inputPath,
     double? expectedSecs,
     void Function(double progress)? onProgress,
-  }) =>
-      _run(args,
-          inputPath: inputPath,
-          expectedSecs: expectedSecs,
-          onProgress: onProgress);
+  }) => _run(
+    args,
+    inputPath: inputPath,
+    expectedSecs: expectedSecs,
+    onProgress: onProgress,
+  );
 
   // ─── Probing ──────────────────────────────────────────────────────────────
 
@@ -598,7 +631,7 @@ class FFmpegService {
     required String extension,
     String? baseName,
   }) async {
-    final dir = await getTemporaryDirectory();
+    final dir = await sessionDirectory();
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final base = baseName == null
         ? ''
@@ -606,61 +639,74 @@ class FFmpegService {
     return p.join(dir.path, '$_filePrefix$base${suffix}_$stamp.$extension');
   }
 
-  /// Deletes temporary files left over from earlier runs.
-  Future<int> clearCache() async {
-    var freed = 0;
-    try {
-      final dir = await getTemporaryDirectory();
-      await for (final entity in dir.list()) {
-        final name = p.basename(entity.path);
-        if (entity is File &&
-            (name.startsWith(_filePrefix) || name.startsWith('concat_'))) {
-          freed += await entity.length();
-          await entity.delete().catchError((_) => entity);
-        }
+  /// Only earlier sessions and legacy app-owned files are reclaimable.
+  Stream<FileSystemEntity> _leftovers() async* {
+    final root = await getTemporaryDirectory();
+    await for (final entry in root.list(followLinks: false)) {
+      final name = p.basename(entry.path);
+      if (name == _sessionName) continue;
+      if (entry is Directory &&
+          (name.startsWith('vtpro_session_') ||
+              name.startsWith('trim_strip_'))) {
+        yield entry;
+      } else if (entry is File &&
+          (name.startsWith(_filePrefix) || name.startsWith('concat_'))) {
+        yield entry;
       }
-    } catch (_) {}
-    return freed;
+    }
   }
 
-  /// Size in bytes of the files [clearCache] would remove.
-  Future<int> cacheSize() async {
+  Future<int> _measure(FileSystemEntity entry) async {
+    if (entry is File) return entry.length();
+    var bytes = 0;
+    await for (final child in (entry as Directory).list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (child is File) bytes += await child.length();
+    }
+    return bytes;
+  }
+
+  Future<int> _scanCache({required bool remove}) async {
     var total = 0;
     try {
-      final dir = await getTemporaryDirectory();
-      await for (final entity in dir.list()) {
-        final name = p.basename(entity.path);
-        if (entity is File &&
-            (name.startsWith(_filePrefix) || name.startsWith('concat_'))) {
-          total += await entity.length();
+      await for (final entry in _leftovers()) {
+        try {
+          final bytes = await _measure(entry);
+          if (remove) await entry.delete(recursive: entry is Directory);
+          total += bytes;
+        } on FileSystemException {
+          // The OS or another cleanup may already have removed this entry.
         }
       }
-    } catch (_) {}
+    } on FileSystemException {
+      // Storage may be temporarily unavailable.
+    }
     return total;
   }
 
-  /// Stops the job that is currently running.
-  Future<void> cancel() async {
-    _cancelRequested = true;
-    await FFmpegKit.cancel();
-  }
+  Future<int> clearCache() => _scanCache(remove: true);
+  Future<int> cacheSize() => _scanCache(remove: false);
 
   // ─── Private helpers ──────────────────────────────────────────────────────
 
-  List<String> _h264Args(
-          {int crf = 23, bool audio = true, bool faststart = true}) =>
-      [
-        '-c:v',
-        'libx264',
-        '-crf',
-        '$crf',
-        '-preset',
-        'fast',
-        '-pix_fmt',
-        'yuv420p',
-        if (audio) ...['-c:a', 'aac', '-b:a', '128k'],
-        if (faststart) ...['-movflags', '+faststart'],
-      ];
+  List<String> _h264Args({
+    int crf = 23,
+    bool audio = true,
+    bool faststart = true,
+  }) => [
+    '-c:v',
+    'libx264',
+    '-crf',
+    '$crf',
+    '-preset',
+    'fast',
+    '-pix_fmt',
+    'yuv420p',
+    if (audio) ...['-c:a', 'aac', '-b:a', '128k'],
+    if (faststart) ...['-movflags', '+faststart'],
+  ];
 
   String _atempoChain(double speed) {
     final parts = <String>[];
@@ -678,9 +724,10 @@ class FFmpegService {
   }
 
   Future<File> _createConcatList(List<String> paths) async {
-    final dir = await getTemporaryDirectory();
-    final file = File(p.join(
-        dir.path, 'concat_${DateTime.now().microsecondsSinceEpoch}.txt'));
+    final dir = await sessionDirectory();
+    final file = File(
+      p.join(dir.path, 'concat_${DateTime.now().microsecondsSinceEpoch}.txt'),
+    );
     final buffer = StringBuffer();
     for (final path in paths) {
       buffer.writeln("file '${path.replaceAll("'", r"'\''")}'");
@@ -700,8 +747,8 @@ class FFmpegService {
     void Function(double progress)? onProgress,
   }) async {
     lastError = '';
-    wasCancelled = false;
-    _cancelRequested = false;
+    final job = _job;
+    if (job.cancelled) return false;
 
     var totalMs = (expectedSecs ?? 0) * 1000;
     if (totalMs <= 0 && inputPath != null) {
@@ -709,16 +756,17 @@ class FFmpegService {
     }
 
     final done = Completer<bool>();
-    await FFmpegKit.executeWithArgumentsAsync(
+    if (job.cancelled) return false;
+    final session = await FFmpegKit.executeWithArgumentsAsync(
       ['-y', '-hide_banner', ...args],
       (session) async {
         final rc = await session.getReturnCode();
         final ok = ReturnCode.isSuccess(rc);
         if (!ok) {
-          if (_cancelRequested || ReturnCode.isCancel(rc)) {
-            wasCancelled = true;
+          if (job.cancelled || ReturnCode.isCancel(rc)) {
+            job.cancelled = true;
           } else {
-            lastError = _readableError(await session.getAllLogsAsString());
+            job.error = _readableError(await session.getAllLogsAsString());
           }
         }
         if (!done.isCompleted) done.complete(ok);
@@ -730,7 +778,12 @@ class FFmpegService {
         }
       },
     );
+    final id = session.getSessionId();
+    job.sessionId = id;
+    if (job.cancelled && id != null) await FFmpegKit.cancel(id);
     final ok = await done.future;
+    if (job.sessionId == id) job.sessionId = null;
+    if (job.cancelled) return false;
     if (ok) onProgress?.call(1.0);
     return ok;
   }

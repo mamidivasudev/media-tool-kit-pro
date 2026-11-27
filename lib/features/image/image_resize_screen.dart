@@ -37,7 +37,8 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
     return ToolScaffold<ImageResizeProvider>(
       title: 'Resize Image',
       infoIcon: Icons.photo_size_select_large_rounded,
-      infoText: 'Change the size of a picture by percent, by exact pixels, '
+      infoText:
+          'Change the size of a picture by percent, by exact pixels, '
           'or to a ready-made size for social media.',
       progressMessage: 'Resizing image...',
       children: (context, p) {
@@ -46,9 +47,10 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
         return [
           ImagePickSection(
             path: p.inputPath,
-            details: [p.dimensionsText, p.inputSizeText]
-                .where((e) => e.isNotEmpty && e != '--')
-                .join(' · '),
+            details: [
+              p.dimensionsText,
+              p.inputSizeText,
+            ].where((e) => e.isNotEmpty && e != '--').join(' · '),
             enabled: !p.isBusy,
             onPick: p.pickImage,
           ),
@@ -90,8 +92,9 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
                       controller: _widthCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'Width (px)',
-                          border: OutlineInputBorder()),
+                        labelText: 'Width (px)',
+                        border: OutlineInputBorder(),
+                      ),
                       onChanged: (v) {
                         final n = int.tryParse(v);
                         if (n != null) p.setWidth(n);
@@ -104,8 +107,9 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
                       controller: _heightCtrl,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'Height (px)',
-                          border: OutlineInputBorder()),
+                        labelText: 'Height (px)',
+                        border: OutlineInputBorder(),
+                      ),
                       onChanged: (v) {
                         final n = int.tryParse(v);
                         if (n != null) p.setHeight(n);
@@ -129,11 +133,12 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
                 onSelected: p.setPreset,
               ),
             const SizedBox(height: 8),
-            Text('Result: $tw × $th px',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              'Result: $tw × $th px',
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ],
           const SizedBox(height: 20),
           ProcessButton(
@@ -152,6 +157,7 @@ class _ImageResizeScreenState extends State<ImageResizeScreen> {
               onSave: p.saveToGallery,
               onSaveToDevice: p.saveToDevice,
               onShare: p.share,
+              onEdit: p.discardResult,
             ),
           ],
         ];

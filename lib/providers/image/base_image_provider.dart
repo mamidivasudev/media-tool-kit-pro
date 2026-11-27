@@ -53,19 +53,27 @@ abstract class BaseImageProvider extends BaseToolProvider {
   @mustCallSuper
   Future<void> onInputChanged(String path) async {
     _workBytes = null;
+    _imageWidth = 0;
+    _imageHeight = 0;
+    _inputBytes = 0;
     _inputBytes = await FileUtils.getFileSizeBytes(path);
     final info = await ffmpeg.probe(path);
     _imageWidth = info.width;
     _imageHeight = info.height;
     if (info.width == 0) {
-      reportError('This picture could not be read. It may be damaged or '
-          'in an unsupported format such as HEIC.');
+      reportError(
+        'This picture could not be read. It may be damaged or '
+        'in an unsupported format such as HEIC.',
+      );
       return;
     }
     if (needsWorkBytes) {
-      final tmp = await imageTools.tempPath('jpg', 'work');
-      final ok = await imageTools.toJpeg(
-          input: path, output: tmp, maxSide: 2560, quality: 95);
+      final tmp = await imageTools.tempPath('png', 'work');
+      final ok = await imageTools.normalize(
+        input: path,
+        output: tmp,
+        maxSide: 2560,
+      );
       if (ok) _workBytes = await File(tmp).readAsBytes();
       await File(tmp).delete().catchError((_) => File(tmp));
       if (!ok) reportError(ffmpeg.lastError);

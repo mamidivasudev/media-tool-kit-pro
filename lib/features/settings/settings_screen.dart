@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/services/ffmpeg_service.dart';
-import '../../core/services/file_service.dart';
 import '../../core/utils/file_utils.dart';
 import '../../providers/theme_provider.dart';
 
@@ -59,11 +58,8 @@ class SettingsScreen extends StatelessWidget {
               'Media Toolkit Pro v1.2.0\nBuilt with ❤️ using Flutter & FFmpeg',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.5),
-                  ),
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -154,7 +150,6 @@ class _CacheTileState extends State<_CacheTile> {
 
   Future<void> _clear() async {
     final freed = await FFmpegService.instance.clearCache();
-    await FileService.instance.clearPickedFiles();
     if (!mounted) return;
     setState(() => _size = FFmpegService.instance.cacheSize());
     ScaffoldMessenger.of(context).showSnackBar(
@@ -174,7 +169,7 @@ class _CacheTileState extends State<_CacheTile> {
         label: 'Clear temporary files',
         subtitle: snap.data == null
             ? 'Delete leftover processed videos'
-            : 'Using ${FileUtils.formatFileSize(snap.data!)} of temporary space',
+            : '${FileUtils.formatFileSize(snap.data!)} available to clear',
         color: Colors.orange,
         onTap: _clear,
       ),
@@ -227,10 +222,10 @@ class _SectionHeader extends StatelessWidget {
       child: Text(
         title.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.primary,
-              letterSpacing: 1.2,
-              fontWeight: FontWeight.w700,
-            ),
+          color: Theme.of(context).colorScheme.primary,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -248,9 +243,7 @@ class _PrivacyPolicySheet extends StatelessWidget {
         children: [
           AppBar(
             title: const Text('Privacy Policy'),
-            leading: CloseButton(
-              onPressed: () => Navigator.pop(context),
-            ),
+            leading: CloseButton(onPressed: () => Navigator.pop(context)),
           ),
           Expanded(
             child: ListView(
@@ -311,9 +304,9 @@ class _PolicySection extends StatelessWidget {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(content, style: Theme.of(context).textTheme.bodyMedium),

@@ -12,7 +12,8 @@ class ReplaceAudioScreen extends StatelessWidget {
     return ToolScaffold<ReplaceAudioProvider>(
       title: 'Add Audio',
       infoIcon: Icons.library_music_rounded,
-      infoText: 'Replace a video\'s sound with a song or voice recording. '
+      infoText:
+          'Replace a video\'s sound with a song or voice recording. '
           'The result ends when the shorter of the two ends.',
       progressMessage: 'Adding audio...',
       children: (context, p) => [
@@ -30,15 +31,19 @@ class ReplaceAudioScreen extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.audio_file_rounded),
-            title: Text(FileUtils.getFileName(p.audioPath!),
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              FileUtils.getFileName(p.audioPath!),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         OutlinedButton.icon(
           onPressed: p.isBusy ? null : p.pickAudio,
           icon: const Icon(Icons.audiotrack_rounded),
           label: Text(p.audioPath == null ? 'Select Audio' : 'Change Audio'),
           style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52)),
+            minimumSize: const Size(double.infinity, 52),
+          ),
         ),
         const SizedBox(height: 20),
         ProcessButton(
@@ -54,6 +59,7 @@ class ReplaceAudioScreen extends StatelessWidget {
             filePath: p.outputPath!,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

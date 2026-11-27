@@ -14,16 +14,13 @@ class ImageAdjustScreen extends StatelessWidget {
     return ToolScaffold<ImageAdjustProvider>(
       title: 'Adjust & Filters',
       infoIcon: Icons.tune_rounded,
-      infoText: 'Fix brightness, contrast and colour, or give the picture '
+      infoText:
+          'Fix brightness, contrast and colour, or give the picture '
           'a look. The preview is a close match to the saved result.',
       progressMessage: 'Applying changes...',
       children: (context, p) => [
         if (p.inputPath == null)
-          ImagePickSection(
-            path: null,
-            enabled: !p.isBusy,
-            onPick: p.pickImage,
-          )
+          ImagePickSection(path: null, enabled: !p.isBusy, onPick: p.pickImage)
         else ...[
           _LivePreview(provider: p),
           const SizedBox(height: 8),
@@ -32,7 +29,8 @@ class ImageAdjustScreen extends StatelessWidget {
             icon: const Icon(Icons.image_rounded),
             label: const Text('Change Image'),
             style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48)),
+              minimumSize: const Size(double.infinity, 48),
+            ),
           ),
         ],
         if (p.isReady) ...[
@@ -103,6 +101,7 @@ class ImageAdjustScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
@@ -126,20 +125,27 @@ class _LivePreview extends StatelessWidget {
           const Center(child: Icon(Icons.broken_image_rounded, size: 48)),
     );
     image = ColorFiltered(
-        colorFilter: ColorFilter.matrix(_saturation(p.saturation)),
-        child: image);
+      colorFilter: ColorFilter.matrix(_saturation(p.saturation)),
+      child: image,
+    );
     image = ColorFiltered(
-        colorFilter:
-            ColorFilter.matrix(_brightnessContrast(p.brightness, p.contrast)),
-        child: image);
+      colorFilter: ColorFilter.matrix(
+        _brightnessContrast(p.brightness, p.contrast),
+      ),
+      child: image,
+    );
     final look = _lookMatrix(p.look);
     if (look != null) {
-      image =
-          ColorFiltered(colorFilter: ColorFilter.matrix(look), child: image);
+      image = ColorFiltered(
+        colorFilter: ColorFilter.matrix(look),
+        child: image,
+      );
     }
     if (p.look == ImageLook.blur) {
       image = ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4), child: image);
+        imageFilter: ui.ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+        child: image,
+      );
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),

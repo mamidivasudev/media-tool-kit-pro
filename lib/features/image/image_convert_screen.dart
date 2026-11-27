@@ -12,15 +12,17 @@ class ImageConvertScreen extends StatelessWidget {
     return ToolScaffold<ImageConvertProvider>(
       title: 'Image Converter',
       infoIcon: Icons.transform_rounded,
-      infoText: 'Convert a picture to JPG, PNG or WEBP. '
+      infoText:
+          'Convert a picture to JPG, PNG or WEBP. '
           'PNG keeps transparency; JPG gives the smallest file for photos.',
       progressMessage: 'Converting image...',
       children: (context, p) => [
         ImagePickSection(
           path: p.inputPath,
-          details: [p.dimensionsText, p.inputSizeText]
-              .where((e) => e.isNotEmpty && e != '--')
-              .join(' · '),
+          details: [
+            p.dimensionsText,
+            p.inputSizeText,
+          ].where((e) => e.isNotEmpty && e != '--').join(' · '),
           enabled: !p.isBusy,
           onPick: p.pickImage,
         ),
@@ -61,6 +63,7 @@ class ImageConvertScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

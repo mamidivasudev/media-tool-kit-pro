@@ -12,7 +12,8 @@ class ImageFrameScreen extends StatelessWidget {
     return ToolScaffold<ImageFrameProvider>(
       title: 'Fit to Frame',
       infoIcon: Icons.crop_free_rounded,
-      infoText: 'Fit a whole picture into a post or story shape without '
+      infoText:
+          'Fit a whole picture into a post or story shape without '
           'cropping it, or add a border around it.',
       progressMessage: 'Applying frame...',
       children: (context, p) => [
@@ -85,6 +86,7 @@ class ImageFrameScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

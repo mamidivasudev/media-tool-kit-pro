@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import '../core/services/ffmpeg_service.dart';
 
 /// Full-screen progress overlay shown during FFmpeg processing.
 class ProgressOverlay extends StatelessWidget {
+  final VoidCallback onCancel;
   final double progress;
   final String message;
 
   const ProgressOverlay({
     super.key,
     required this.progress,
+    required this.onCancel,
     this.message = 'Processing...',
   });
 
@@ -30,9 +31,9 @@ class ProgressOverlay extends StatelessWidget {
             children: [
               Text(
                 message,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 24),
               TweenAnimationBuilder<double>(
@@ -50,11 +51,11 @@ class ProgressOverlay extends StatelessWidget {
                         const SizedBox(height: 12),
                         Text(
                           '${(value * 100).toInt()}%',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ],
                     ],
@@ -65,12 +66,12 @@ class ProgressOverlay extends StatelessWidget {
               Text(
                 'Please wait, do not close the app',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurface.withOpacity(0.6),
-                    ),
+                  color: colorScheme.onSurface.withOpacity(0.6),
+                ),
               ),
               const SizedBox(height: 12),
               TextButton.icon(
-                onPressed: () => FFmpegService.instance.cancel(),
+                onPressed: onCancel,
                 icon: const Icon(Icons.close_rounded),
                 label: const Text('Cancel'),
               ),

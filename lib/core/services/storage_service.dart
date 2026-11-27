@@ -40,19 +40,37 @@ class StorageService {
   Future<bool> saveImageToGallery(String filePath) =>
       _saveToGallery(filePath, (path) => Gal.putImage(path));
 
+  String? _lastGalleryError;
+
+  /// Returns and clears the last gallery save failure reason, if any.
+  String? consumeLastGalleryError() {
+    final err = _lastGalleryError;
+    _lastGalleryError = null;
+    return err;
+  }
+
   Future<bool> _saveToGallery(
     String filePath,
     Future<void> Function(String path) put,
   ) async {
+    _lastGalleryError = null;
     try {
-      if (!await File(filePath).exists()) return false;
+      if (!await File(filePath).exists()) {
+        _lastGalleryError = 'Output file could not be found.';
+        return false;
+      }
       if (!await Gal.hasAccess(toAlbum: false)) {
         final granted = await Gal.requestAccess(toAlbum: false);
-        if (!granted) return false;
+        if (!granted) {
+          _lastGalleryError =
+              'Gallery permission denied. Please allow access in Settings.';
+          return false;
+        }
       }
       await put(filePath);
       return true;
     } catch (_) {
+      _lastGalleryError = 'Could not save to gallery.';
       return false;
     }
   }

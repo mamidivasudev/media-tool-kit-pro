@@ -41,8 +41,10 @@ enum FrameBackground {
 enum ImageLook {
   none('Original', ''),
   blackWhite('Black & White', 'hue=s=0'),
-  sepia('Sepia',
-      'colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131'),
+  sepia(
+    'Sepia',
+    'colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131',
+  ),
   warm('Warm', 'colorbalance=rs=.12:gs=.02:bs=-.12:rm=.1:bm=-.1'),
   cool('Cool', 'colorbalance=rs=-.12:bs=.12:rm=-.1:bm=.1'),
   blur('Soft blur', 'gblur=sigma=4');
@@ -61,6 +63,24 @@ class ImageService {
   final _ff = FFmpegService.instance;
 
   // ─── Basic operations ────────────────────────────────────────────────────
+
+  Future<bool> crop({
+    required String input,
+    required String output,
+    required ImageFormat target,
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+  }) => _process(
+    input,
+    output,
+    target,
+    ops:
+        'crop=w=max(1\\,round(iw*$width)):h=max(1\\,round(ih*$height)):'
+        'x=round(iw*$left):y=round(ih*$top):exact=1',
+    quality: 95,
+  );
 
   /// Re-encodes [input] as [target].
   Future<bool> convert({
@@ -103,11 +123,13 @@ class ImageService {
     int quality = 92,
   }) {
     final ops = switch (fit) {
-      'pad' => 'scale=$width:$height:force_original_aspect_ratio=decrease:'
-          'flags=lanczos,pad=$width:$height:(ow-iw)/2:(oh-ih)/2:color=white',
+      'pad' =>
+        'scale=$width:$height:force_original_aspect_ratio=decrease:'
+            'flags=lanczos,pad=$width:$height:(ow-iw)/2:(oh-ih)/2:color=white',
       'stretch' => 'scale=$width:$height:flags=lanczos',
-      _ => 'scale=$width:$height:force_original_aspect_ratio=increase:'
-          'flags=lanczos,crop=$width:$height',
+      _ =>
+        'scale=$width:$height:force_original_aspect_ratio=increase:'
+            'flags=lanczos,crop=$width:$height',
     };
     return _process(input, output, target, ops: ops, quality: quality);
   }
@@ -151,11 +173,12 @@ class ImageService {
       for (var i = 0; i < stepsPerScale && lo <= hi; i++) {
         final mid = (lo + hi) ~/ 2;
         final ok = await compress(
-            input: input,
-            output: output,
-            target: target,
-            quality: mid,
-            scale: scale);
+          input: input,
+          output: output,
+          target: target,
+          quality: mid,
+          scale: scale,
+        );
         onProgress?.call((++step / total).clamp(0.0, 0.95));
         if (!ok) return false;
         if (await File(output).length() <= targetBytes) {
@@ -168,15 +191,17 @@ class ImageService {
       if (best > 0) {
         // The last attempt may have been too big; write the best one again.
         return compress(
-            input: input,
-            output: output,
-            target: target,
-            quality: best,
-            scale: scale);
+          input: input,
+          output: output,
+          target: target,
+          quality: best,
+          scale: scale,
+        );
       }
     }
     await File(output).delete().catchError((_) => File(output));
-    _ff.lastError = 'The image could not be made small enough. '
+    _ff.lastError =
+        'The image could not be made small enough. '
         'Try a larger target size.';
     return false;
   }
@@ -195,7 +220,7 @@ class ImageService {
       ImageFormat.jpg,
       ops: maxSide > 0
           ? 'scale=min($maxSide\\,iw):min($maxSide\\,ih)'
-              ':force_original_aspect_ratio=decrease'
+                ':force_original_aspect_ratio=decrease'
           : '',
       quality: quality,
     );
@@ -208,8 +233,13 @@ class ImageService {
     required String filter,
     ImageFormat? target,
   }) {
-    return _process(input, output, target ?? ImageFormat.of(input),
-        ops: filter, quality: 95);
+    return _process(
+      input,
+      output,
+      target ?? ImageFormat.of(input),
+      ops: filter,
+      quality: 95,
+    );
   }
 
   /// Rotates by any [degrees]; the corners are filled with white.
@@ -247,8 +277,13 @@ class ImageService {
       if (look != ImageLook.none) look.filter,
       if (sharpness > 0) 'unsharp=5:5:${sharpness.toStringAsFixed(2)}:5:5:0',
     ];
-    return _process(input, output, target ?? ImageFormat.of(input),
-        ops: ops.join(','), quality: 95);
+    return _process(
+      input,
+      output,
+      target ?? ImageFormat.of(input),
+      ops: ops.join(','),
+      quality: 95,
+    );
   }
 
   /// Fits the whole picture inside a [width] x [height] frame.
@@ -266,7 +301,8 @@ class ImageService {
         output,
         target,
         quality: 95,
-        graph: '{in}split[a][b];'
+        graph:
+            '{in}split[a][b];'
             '[a]scale=$width:$height:force_original_aspect_ratio=increase,'
             'crop=$width:$height,boxblur=30:5[bg];'
             '[b]scale=$width:$height:force_original_aspect_ratio=decrease[fg];'
@@ -283,7 +319,8 @@ class ImageService {
       output,
       target,
       quality: 95,
-      ops: 'scale=$width:$height:force_original_aspect_ratio=decrease,'
+      ops:
+          'scale=$width:$height:force_original_aspect_ratio=decrease,'
           'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:color=$color',
     );
   }
@@ -301,7 +338,8 @@ class ImageService {
       output,
       target,
       quality: 95,
-      ops: 'pad=iw+${thickness * 2}:ih+${thickness * 2}:$thickness:$thickness'
+      ops:
+          'pad=iw+${thickness * 2}:ih+${thickness * 2}:$thickness:$thickness'
           ':color=$colorName',
     );
   }
@@ -317,7 +355,8 @@ class ImageService {
       input,
       output,
       ImageFormat.of(output),
-      ops: 'scale=min($maxSide\\,iw):min($maxSide\\,ih)'
+      ops:
+          'scale=min($maxSide\\,iw):min($maxSide\\,ih)'
           ':force_original_aspect_ratio=decrease',
       quality: 97,
       keepAlpha: true,
@@ -349,9 +388,10 @@ class ImageService {
     for (var i = 0; i < images.length; i++) {
       args.addAll(['-loop', '1', '-t', '$secondsEach', '-i', images[i]]);
       graph.write(
-          '[$i:v]scale=$width:$height:force_original_aspect_ratio=decrease,'
-          'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:color=black,'
-          'setsar=1,fps=30,format=yuv420p[v$i];');
+        '[$i:v]scale=$width:$height:force_original_aspect_ratio=decrease,'
+        'pad=$width:$height:(ow-iw)/2:(oh-ih)/2:color=black,'
+        'setsar=1,fps=30,format=yuv420p[v$i];',
+      );
     }
     for (var i = 0; i < images.length; i++) {
       graph.write('[v$i]');
@@ -445,9 +485,11 @@ class ImageService {
     final parts = <String>[];
     var source = '[0:v]';
     if (flatten) {
-      parts.add('color=c=white:s=${width}x$height[bg];'
-          '[0:v]format=rgba[fg];'
-          '[bg][fg]overlay=format=auto:shortest=1[flat]');
+      parts.add(
+        'color=c=white:s=${width}x$height[bg];'
+        '[0:v]format=rgba[fg];'
+        '[bg][fg]overlay=format=auto:shortest=1[flat]',
+      );
       source = '[flat]';
     }
     if (graph != null) {

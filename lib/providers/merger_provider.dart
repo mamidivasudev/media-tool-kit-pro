@@ -9,7 +9,11 @@ import 'base_provider.dart';
 export 'base_provider.dart' show ProcessingState;
 
 /// Provider for Video Merger feature.
-class MergerProvider extends ChangeNotifier {
+class MergerProvider extends ChangeNotifier implements ExportStatus {
+  @override
+  String? get inputPath =>
+      _selectedVideos.isEmpty ? null : _selectedVideos.first;
+  MediaJob? _activeJob;
   final _ffmpeg = FFmpegService.instance;
   final _fileService = FileService.instance;
   final _storage = StorageService.instance;
@@ -64,50 +68,55 @@ class MergerProvider extends ChangeNotifier {
   Future<void> mergeVideos() async {
     if (!canMerge || _state == ProcessingState.processing) return;
 
-    await _discardOutput();
+    final operation = MediaJob();
+    _activeJob = operation;
     _state = ProcessingState.processing;
     _progress = 0;
     _errorMessage = '';
     notifyListeners();
 
-    String? outPath;
-    try {
-      outPath = await _ffmpeg.createOutputPath(
-        suffix: 'merged',
-        extension: 'mp4',
-      );
+    await operation.run(() async {
+      await _discardOutput();
+      String? outPath;
+      try {
+        outPath = await _ffmpeg.createOutputPath(
+          suffix: 'merged',
+          extension: 'mp4',
+        );
 
-      final success = await _ffmpeg.mergeVideos(
-        inputPaths: List.of(_selectedVideos),
-        outputPath: outPath,
-        onProgress: (p) {
-          _progress = p;
-          notifyListeners();
-        },
-      );
+        final success = await _ffmpeg.mergeVideos(
+          inputPaths: List.of(_selectedVideos),
+          outputPath: outPath,
+          onProgress: (p) {
+            _progress = p;
+            notifyListeners();
+          },
+        );
 
-      if (success) {
-        _outputPath = outPath;
-        _state = ProcessingState.done;
-      } else if (_ffmpeg.wasCancelled) {
-        _state = ProcessingState.idle;
-      } else {
+        if (success && !operation.cancelled) {
+          _outputPath = outPath;
+          _state = ProcessingState.done;
+        } else if (_ffmpeg.wasCancelled) {
+          _state = ProcessingState.idle;
+        } else {
+          _state = ProcessingState.error;
+          _errorMessage = _ffmpeg.lastError.isNotEmpty
+              ? 'Merge failed.\n${_ffmpeg.lastError}'
+              : 'Merge failed. Please try again.';
+        }
+      } catch (e) {
         _state = ProcessingState.error;
-        _errorMessage = _ffmpeg.lastError.isNotEmpty
-            ? 'Merge failed.\n${_ffmpeg.lastError}'
-            : 'Merge failed. Please try again.';
+        _errorMessage = e.toString();
       }
-    } catch (e) {
-      _state = ProcessingState.error;
-      _errorMessage = e.toString();
-    }
-    if (_outputPath == null && outPath != null) {
-      await File(outPath).delete().catchError((_) => File(outPath!));
-    }
+      if (_outputPath == null && outPath != null) {
+        await File(outPath).delete().catchError((_) => File(outPath!));
+      }
+    });
+    _activeJob = null;
     notifyListeners();
   }
 
-  Future<void> cancel() => _ffmpeg.cancel();
+  Future<void> cancel() async => _activeJob?.cancel();
 
   Future<bool> saveToGallery() async {
     if (_outputPath == null) return false;
@@ -117,6 +126,13 @@ class MergerProvider extends ChangeNotifier {
   Future<void> share() async {
     if (_outputPath == null) return;
     await _storage.shareVideo(_outputPath!);
+  }
+
+  Future<void> discardResult() async {
+    if (_state == ProcessingState.processing) return;
+    _state = ProcessingState.idle;
+    await _discardOutput();
+    notifyListeners();
   }
 
   Future<void> _discardOutput() async {

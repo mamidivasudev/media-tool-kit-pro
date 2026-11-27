@@ -13,7 +13,8 @@ class CollageScreen extends StatelessWidget {
     return ToolScaffold<CollageProvider>(
       title: 'Collage Maker',
       infoIcon: Icons.dashboard_rounded,
-      infoText: 'Combine 2 to 9 pictures into one. Drag the list to change '
+      infoText:
+          'Combine 2 to 9 pictures into one. Drag the list to change '
           'the order.',
       progressMessage: 'Creating collage...',
       children: (context, p) => [
@@ -77,6 +78,7 @@ class CollageScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

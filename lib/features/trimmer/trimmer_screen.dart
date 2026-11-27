@@ -8,7 +8,7 @@ import '../../providers/trimmer_provider.dart';
 import '../../providers/merger_provider.dart';
 import '../../widgets/video_thumbnail.dart';
 import '../../widgets/progress_overlay.dart';
-import '../../widgets/video_preview.dart';
+import '../../widgets/tool_widgets.dart' show ResultPanel;
 import '../../widgets/parts_result.dart';
 import '../../core/utils/duration_utils.dart';
 import '../merger/merger_screen.dart' show InfoBanner, ErrorCard;
@@ -27,9 +27,19 @@ class TrimmerScreen extends StatelessWidget {
           builder: (context, provider, _) {
             return Stack(
               children: [
-                _buildBody(context, provider),
+                Column(
+                  children: [
+                    Expanded(child: _buildBody(context, provider)),
+                    if (provider.state != ProcessingState.done)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                        child: _exportButton(context, provider),
+                      ),
+                  ],
+                ),
                 if (provider.state == ProcessingState.processing)
                   ProgressOverlay(
+                    onCancel: provider.cancel,
                     progress: provider.progress,
                     message: 'Trimming video...',
                   ),
@@ -41,85 +51,94 @@ class TrimmerScreen extends StatelessWidget {
     );
   }
 
+  Widget _exportButton(BuildContext context, TrimmerProvider provider) =>
+      FilledButton.icon(
+        onPressed: provider.canProcess && !provider.isBusy
+            ? () => context.read<TrimmerProvider>().process()
+            : null,
+        icon: const Icon(Icons.movie_creation_outlined),
+        label: Text(switch (provider.mode) {
+          TrimMode.trim => 'Export Trim',
+          TrimMode.cutCenter => 'Cut Out Selection',
+          TrimMode.twoClips => 'Export Two Clips',
+        }),
+      );
+
   Widget _buildBody(BuildContext context, TrimmerProvider provider) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InfoBanner(
-            icon: Icons.content_cut_rounded,
-            text: 'Use the interactive timeline to select your trim range.',
-          ),
-          const SizedBox(height: 24),
-          if (provider.inputPath != null) ...[
-            Text(
-              'Selected Video',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            if (provider.videoDuration > 0)
-              _TrimPreview(
-                key: ValueKey(provider.inputPath),
-                filePath: provider.inputPath!,
-                start: provider.trimRange.start,
-                end: provider.trimRange.end,
-              )
-            else
-              VideoThumbnail(filePath: provider.inputPath!),
-            const SizedBox(height: 16),
-          ],
-          OutlinedButton.icon(
-            onPressed: provider.state != ProcessingState.processing
-                ? () => context.read<TrimmerProvider>().pickVideo()
-                : null,
-            icon: const Icon(Icons.video_file_rounded),
-            label: Text(provider.hasInput ? 'Change Video' : 'Select Video'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52),
-            ),
-          ),
-          if (provider.videoDuration > 0) ...[
-            const SizedBox(height: 24),
-            _TrimTimeline(provider: provider),
-          ] else if (provider.state == ProcessingState.loading) ...[
-            const SizedBox(height: 24),
-            const Center(child: CircularProgressIndicator()),
-          ],
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: provider.canProcess &&
-                    provider.state != ProcessingState.processing
-                ? () => context.read<TrimmerProvider>().process()
-                : null,
-            icon: const Icon(Icons.movie_creation_outlined),
-            label: Text(switch (provider.mode) {
-              TrimMode.trim => 'Export Trim',
-              TrimMode.cutCenter => 'Cut Out Selection',
-              TrimMode.twoClips => 'Export Two Clips',
-            }),
-          ),
           if (provider.state == ProcessingState.done &&
               provider.outputPath != null) ...[
             const SizedBox(height: 24),
             if (provider.partPaths.length > 1)
               PartsResult(
-                title: 'Saved as ${provider.partPaths.length} clips!',
+                title: 'Two clips ready \u00b7 ${provider.resultDetails}',
                 partLabel: 'Clip',
                 paths: provider.partPaths,
                 onSaveAll: provider.saveAllToGallery,
                 onShareAll: provider.share,
+                onEdit: provider.discardResult,
                 onSharePart: provider.sharePart,
               )
             else
-              _TrimmerResult(provider: provider),
-          ],
-          if (provider.state == ProcessingState.error) ...[
+              ResultPanel(
+                title: 'Trim export ready',
+                detail: provider.resultDetails,
+                filePath: provider.outputPath!,
+                onSave: provider.saveToGallery,
+                onShare: provider.share,
+                onEdit: provider.discardResult,
+              ),
+          ] else ...[
+            InfoBanner(
+              icon: Icons.content_cut_rounded,
+              text: 'Use the interactive timeline to select your trim range.',
+            ),
+            const SizedBox(height: 24),
+            if (provider.inputPath != null) ...[
+              Text(
+                'Selected Video',
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              if (provider.videoDuration > 0)
+                _TrimPreview(
+                  key: ValueKey(provider.inputPath),
+                  filePath: provider.inputPath!,
+                  start: provider.trimRange.start,
+                  end: provider.trimRange.end,
+                )
+              else
+                VideoThumbnail(filePath: provider.inputPath!),
+              const SizedBox(height: 16),
+            ],
+            OutlinedButton.icon(
+              onPressed: !provider.isBusy
+                  ? () => context.read<TrimmerProvider>().pickVideo()
+                  : null,
+              icon: const Icon(Icons.video_file_rounded),
+              label: Text(provider.hasInput ? 'Change Video' : 'Select Video'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 52),
+              ),
+            ),
+            if (provider.videoDuration > 0) ...[
+              const SizedBox(height: 24),
+              _TrimTimeline(provider: provider),
+            ] else if (provider.state == ProcessingState.loading) ...[
+              const SizedBox(height: 24),
+              const Center(child: CircularProgressIndicator()),
+            ],
             const SizedBox(height: 16),
-            ErrorCard(message: provider.errorMessage),
+            if (provider.state == ProcessingState.error) ...[
+              const SizedBox(height: 16),
+              ErrorCard(message: provider.errorMessage),
+            ],
           ],
         ],
       ),
@@ -134,8 +153,9 @@ class _TrimTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final startLabel = DurationUtils.formatSeconds(provider.trimRange.start);
-    final endLabel = DurationUtils.formatSeconds(provider.trimRange.end);
+    String time(double value) => '${value.toStringAsFixed(1)} s';
+    final startLabel = time(provider.trimRange.start);
+    final endLabel = time(provider.trimRange.end);
     final clipDuration = provider.trimRange.end - provider.trimRange.start;
 
     return Container(
@@ -152,9 +172,10 @@ class _TrimTimeline extends StatelessWidget {
             segments: const [
               ButtonSegment(value: TrimMode.trim, label: Text('Trim')),
               ButtonSegment(
-                  value: TrimMode.cutCenter, label: Text('Cut center')),
-              ButtonSegment(
-                  value: TrimMode.twoClips, label: Text('Two clips')),
+                value: TrimMode.cutCenter,
+                label: Text('Cut center'),
+              ),
+              ButtonSegment(value: TrimMode.twoClips, label: Text('Two clips')),
             ],
             selected: {provider.mode},
             onSelectionChanged: (s) =>
@@ -164,46 +185,32 @@ class _TrimTimeline extends StatelessWidget {
           Text(
             provider.modeHint,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurface.withOpacity(0.7),
-                ),
+              color: colorScheme.onSurface.withOpacity(0.7),
+            ),
           ),
           const SizedBox(height: 16),
 
           _FilmstripBar(provider: provider),
           const SizedBox(height: 12),
 
-          // Labels
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _NudgeTime(
                 label: 'Start',
                 time: startLabel,
-                onMinus: () => context.read<TrimmerProvider>().nudgeStart(-0.1),
-                onPlus: () => context.read<TrimmerProvider>().nudgeStart(0.1),
+                onMinus: () => provider.nudgeStart(-0.1),
+                onPlus: () => provider.nudgeStart(0.1),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  DurationUtils.formatSeconds(clipDuration),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-              ),
+              _TimeLabel(label: 'Selected', time: time(clipDuration)),
               _NudgeTime(
                 label: 'End',
                 time: endLabel,
-                onMinus: () => context.read<TrimmerProvider>().nudgeEnd(-0.1),
-                onPlus: () => context.read<TrimmerProvider>().nudgeEnd(0.1),
+                onMinus: () => provider.nudgeEnd(-0.1),
+                onPlus: () => provider.nudgeEnd(0.1),
               ),
             ],
           ),
@@ -225,107 +232,14 @@ class _TimeLabel extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-              ),
+            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+          ),
         ),
         Text(
           time,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-      ],
-    );
-  }
-}
-
-class _TrimmerResult extends StatefulWidget {
-  final TrimmerProvider provider;
-  const _TrimmerResult({required this.provider});
-
-  @override
-  State<_TrimmerResult> createState() => _TrimmerResultState();
-}
-
-class _TrimmerResultState extends State<_TrimmerResult> {
-  bool _showPreview = false;
-  bool _saving = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.pink.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.pink.withOpacity(0.3)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.pink, size: 24),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Video trimmed successfully!',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.pink,
-                      ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => setState(() => _showPreview = !_showPreview),
-          icon: Icon(_showPreview
-              ? Icons.visibility_off_rounded
-              : Icons.play_circle_outline_rounded),
-          label: Text(_showPreview ? 'Hide Preview' : 'Preview'),
-        ),
-        if (_showPreview) ...[
-          const SizedBox(height: 12),
-          VideoPreview(filePath: widget.provider.outputPath!),
-        ],
-        const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          onPressed: _saving
-              ? null
-              : () async {
-                  setState(() => _saving = true);
-                  final ok = await widget.provider.saveToGallery();
-                  setState(() => _saving = false);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                          content: Text(
-                              ok ? 'Saved to gallery!' : 'Failed to save.'),
-                          behavior: SnackBarBehavior.floating),
-                    );
-                  }
-                },
-          icon: _saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.save_alt_rounded),
-          label: const Text('Save to Gallery'),
-          style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52)),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () => widget.provider.share(),
-          icon: const Icon(Icons.share_rounded),
-          label: const Text('Share'),
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52)),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ],
     );
@@ -363,19 +277,24 @@ class _TrimPreviewState extends State<_TrimPreview> {
     super.initState();
     _controller = VideoPlayerController.file(File(widget.filePath));
     _controller.addListener(_onTick);
-    _controller.initialize().then((_) {
-      if (!mounted) return;
-      _controller.seekTo(_secs(widget.start));
-      setState(() => _ready = true);
-    }).catchError((_) {
-      if (mounted) setState(() => _failed = true);
-    });
+    _controller
+        .initialize()
+        .then((_) {
+          if (!mounted) return;
+          _controller.seekTo(_secs(widget.start));
+          setState(() => _ready = true);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _failed = true);
+        });
   }
 
   /// Stop at the end of the selected range.
   void _onTick() {
     if (!_ready) return;
     final pos = _controller.value.position;
+    context.read<TrimmerProvider>().playbackPosition.value =
+        pos.inMilliseconds / 1000;
     if (_controller.value.isPlaying && pos >= _secs(widget.end)) {
       _controller.pause();
       _controller.seekTo(_secs(widget.start));
@@ -458,8 +377,11 @@ class _TrimPreviewState extends State<_TrimPreview> {
                       shape: BoxShape.circle,
                     ),
                     padding: const EdgeInsets.all(12),
-                    child: const Icon(Icons.play_arrow_rounded,
-                        color: Colors.white, size: 40),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 40,
+                    ),
                   ),
                 ),
               ),
@@ -471,11 +393,13 @@ class _TrimPreviewState extends State<_TrimPreview> {
                 valueListenable: _controller,
                 builder: (context, value, _) => Text(
                   DurationUtils.formatSeconds(
-                      value.position.inMilliseconds / 1000),
+                    value.position.inMilliseconds / 1000,
+                  ),
                   style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      shadows: [Shadow(blurRadius: 4)]),
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    shadows: [Shadow(blurRadius: 4)],
+                  ),
                 ),
               ),
             ),
@@ -491,12 +415,13 @@ class _TrimPreviewState extends State<_TrimPreview> {
           valueListenable: _controller,
           builder: (context, value, _) => FilledButton.tonalIcon(
             onPressed: _togglePlay,
-            icon: Icon(value.isPlaying
-                ? Icons.pause_rounded
-                : Icons.play_arrow_rounded),
+            icon: Icon(
+              value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            ),
             label: Text(value.isPlaying ? 'Pause' : 'Play selected part'),
             style: FilledButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48)),
+              minimumSize: const Size(double.infinity, 48),
+            ),
           ),
         ),
       ],
@@ -556,111 +481,143 @@ class _FilmstripBar extends StatelessWidget {
     final range = provider.trimRange;
     final frames = provider.filmstrip;
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final inner = constraints.maxWidth - 2 * _handle;
-      final startX = _handle + inner * (range.start / duration);
-      final endX = _handle + inner * (range.end / duration);
-      final read = context.read<TrimmerProvider>();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inner = constraints.maxWidth - 2 * _handle;
+        final startX = _handle + inner * (range.start / duration);
+        final endX = _handle + inner * (range.end / duration);
+        final read = context.read<TrimmerProvider>();
 
-      Widget handle(double left, bool isStart) => Positioned(
-            left: left,
-            top: 0,
-            width: _handle,
-            height: _height,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragUpdate: (d) {
-                final delta = d.delta.dx / inner * duration;
-                final r = provider.trimRange;
-                read.setTrimRange(isStart
-                    ? RangeValues(
-                        (r.start + delta).clamp(0, r.end - 0.1), r.end)
-                    : RangeValues(r.start,
-                        (r.end + delta).clamp(r.start + 0.1, duration)));
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  color: scheme.primary,
-                  borderRadius: BorderRadius.horizontal(
-                    left: Radius.circular(isStart ? 8 : 0),
-                    right: Radius.circular(isStart ? 0 : 8),
-                  ),
+        Widget handle(double left, bool isStart) => Positioned(
+          left: left,
+          top: 0,
+          width: _handle,
+          height: _height,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (d) {
+              final delta = d.delta.dx / inner * duration;
+              if (isStart) {
+                read.nudgeStart(delta);
+              } else {
+                read.nudgeEnd(delta);
+              }
+            },
+            child: Container(
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(isStart ? 8 : 0),
+                  right: Radius.circular(isStart ? 0 : 8),
                 ),
-                child: const Icon(Icons.drag_indicator_rounded,
-                    size: 14, color: Colors.white),
+              ),
+              child: const Icon(
+                Icons.drag_indicator_rounded,
+                size: 14,
+                color: Colors.white,
               ),
             ),
-          );
+          ),
+        );
 
-      return SizedBox(
-        height: _height,
-        child: Stack(
-          children: [
-            Positioned(
-              left: _handle,
-              right: _handle,
-              top: 0,
-              bottom: 0,
-              child: frames.isEmpty
-                  ? Container(color: scheme.outline.withOpacity(0.25))
-                  : Row(
-                      children: [
-                        for (final f in frames)
-                          Expanded(
-                            child: Image.file(File(f),
-                                height: _height,
-                                fit: BoxFit.cover,
-                                gaplessPlayback: true),
-                          ),
-                      ],
-                    ),
-            ),
-            // Dim the part that will be dropped: outside the range when
-            // trimming, the selection itself when cutting it out.
-            if (provider.mode == TrimMode.trim) ...[
+        return SizedBox(
+          height: _height,
+          child: Stack(
+            children: [
               Positioned(
                 left: _handle,
-                width: startX - _handle,
-                top: 0,
-                bottom: 0,
-                child: Container(color: Colors.black54),
-              ),
-              Positioned(
-                left: endX,
                 right: _handle,
                 top: 0,
                 bottom: 0,
-                child: Container(color: Colors.black54),
+                child: frames.isEmpty
+                    ? Container(color: scheme.outline.withOpacity(0.25))
+                    : Row(
+                        children: [
+                          for (final f in frames)
+                            Expanded(
+                              child: Image.file(
+                                File(f),
+                                height: _height,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                              ),
+                            ),
+                        ],
+                      ),
               ),
-            ] else
+              // Dim the part that will be dropped: outside the range when
+              // trimming, the selection itself when cutting it out.
+              if (provider.mode == TrimMode.trim) ...[
+                Positioned(
+                  left: _handle,
+                  width: startX - _handle,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(color: Colors.black54),
+                ),
+                Positioned(
+                  left: endX,
+                  right: _handle,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(color: Colors.black54),
+                ),
+              ] else
+                Positioned(
+                  left: startX,
+                  width: endX - startX,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(color: Colors.black54),
+                ),
+              // Border around the kept range.
               Positioned(
                 left: startX,
                 width: endX - startX,
                 top: 0,
                 bottom: 0,
-                child: Container(color: Colors.black54),
-              ),
-            // Border around the kept range.
-            Positioned(
-              left: startX,
-              width: endX - startX,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.symmetric(
-                      horizontal: BorderSide(color: scheme.primary, width: 3),
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.symmetric(
+                        horizontal: BorderSide(color: scheme.primary, width: 3),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            handle(startX - _handle, true),
-            handle(endX, false),
-          ],
-        ),
-      );
-    });
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: provider.playbackPosition,
+                    builder: (_, position, _) => Stack(
+                      children: [
+                        Positioned(
+                          left:
+                              _handle +
+                              inner * (position / duration).clamp(0, 1) -
+                              2,
+                          top: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              border: Border.all(color: Colors.black87),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              handle(startX - _handle, true),
+              handle(endX, false),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

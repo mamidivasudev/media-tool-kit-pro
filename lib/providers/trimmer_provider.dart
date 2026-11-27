@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'dart:math' as math;
 import 'base_provider.dart';
 
 /// What to do with the range chosen on the timeline.
@@ -24,7 +24,42 @@ class TrimmerProvider extends BaseToolProvider {
 
   double _videoDuration = 0;
   RangeValues _trimRange = const RangeValues(0, 0);
+  final playbackPosition = ValueNotifier<double>(0);
+  String resultDetails = '';
+
+  @override
+  Future<void> onSuccess(String outputPath) async {
+    final paths = _partPaths.length > 1 ? _partPaths : [outputPath];
+    final durations = await Future.wait(paths.map(ffmpeg.getVideoDuration));
+    final clips = durations
+        .whereType<double>()
+        .map((d) => '${d.toStringAsFixed(1)} s')
+        .join(' + ');
+    resultDetails = durations.contains(null)
+        ? ''
+        : '${_videoDuration.toStringAsFixed(1)} s \u2192 $clips';
+  }
+
   TrimMode _mode = TrimMode.trim;
+  Directory? _filmstripDirectory;
+  int _filmstripGeneration = 0;
+
+  void _discardFilmstrip() {
+    _filmstripGeneration++;
+    final dir = _filmstripDirectory;
+    _filmstripDirectory = null;
+    _filmstrip = const [];
+    if (dir != null) _removeStrip(dir);
+  }
+
+  Future<void> _removeStrip(Directory dir) async {
+    try {
+      await dir.delete(recursive: true);
+    } on FileSystemException {
+      // Startup cleanup retries abandoned directories.
+    }
+  }
+
   List<String> _filmstrip = const [];
   List<String> _partPaths = [];
 
@@ -73,6 +108,10 @@ class TrimmerProvider extends BaseToolProvider {
 
   @override
   Future<void> onInputChanged(String path) async {
+    _discardFilmstrip();
+    playbackPosition.value = 0;
+    _videoDuration = 0;
+    _trimRange = const RangeValues(0, 0);
     final duration = await ffmpeg.getVideoDuration(path);
     _videoDuration = duration ?? 0;
     _trimRange = RangeValues(0, _videoDuration);
@@ -80,17 +119,22 @@ class TrimmerProvider extends BaseToolProvider {
     _filmstrip = const [];
     if (duration == null) {
       reportError(
-          'Could not read this video. It may be damaged or unsupported.');
+        'Could not read this video. It may be damaged or unsupported.',
+      );
     } else {
       _loadFilmstrip(path, duration); // runs in the background
     }
   }
 
   Future<void> _loadFilmstrip(String path, double duration) async {
+    final generation = _filmstripGeneration;
+    Directory? pending;
     try {
-      final tmp = await getTemporaryDirectory();
-      final dir = Directory(p.join(
-          tmp.path, 'trim_strip_${DateTime.now().microsecondsSinceEpoch}'));
+      final tmp = await ffmpeg.sessionDirectory();
+      final dir = Directory(
+        p.join(tmp.path, 'trim_strip_${DateTime.now().microsecondsSinceEpoch}'),
+      );
+      pending = dir;
       await dir.create(recursive: true);
       final fps = filmstripCount / duration;
       final ok = await ffmpeg.runCommand([
@@ -104,17 +148,18 @@ class TrimmerProvider extends BaseToolProvider {
         '5',
         p.join(dir.path, 'f_%02d.jpg'),
       ], inputPath: path);
-      if (!ok || inputPath != path) return;
-      final files = dir
-          .listSync()
-          .whereType<File>()
-          .map((f) => f.path)
-          .toList()
+      if (!ok || generation != _filmstripGeneration || inputPath != path)
+        return;
+      final files = dir.listSync().whereType<File>().map((f) => f.path).toList()
         ..sort();
+      _filmstripDirectory = dir;
+      pending = null;
       _filmstrip = files;
       notifyListeners();
     } catch (_) {
       // The timeline just stays plain if frames cannot be made.
+    } finally {
+      if (pending != null) await _removeStrip(pending);
     }
   }
 
@@ -132,13 +177,29 @@ class TrimmerProvider extends BaseToolProvider {
   }
 
   /// Moves the start handle by [delta] seconds (used by the nudge buttons).
-  void nudgeStart(double delta) => setTrimRange(RangeValues(
-      (_trimRange.start + delta).clamp(0, _trimRange.end - 0.1),
-      _trimRange.end));
+  void nudgeStart(double delta) => setTrimRange(
+    RangeValues(
+      (_trimRange.start + delta).clamp(
+        0,
+        math.max(0.0, _trimRange.end - math.min(0.1, _videoDuration)),
+      ),
+      _trimRange.end,
+    ),
+  );
 
   /// Moves the end handle by [delta] seconds.
-  void nudgeEnd(double delta) => setTrimRange(RangeValues(_trimRange.start,
-      (_trimRange.end + delta).clamp(_trimRange.start + 0.1, _videoDuration)));
+  void nudgeEnd(double delta) => setTrimRange(
+    RangeValues(
+      _trimRange.start,
+      (_trimRange.end + delta).clamp(
+        math.min(
+          _videoDuration,
+          _trimRange.start + math.min(0.1, _videoDuration),
+        ),
+        _videoDuration,
+      ),
+    ),
+  );
 
   Future<void> process() {
     if (!canProcess) return Future.value();
@@ -150,7 +211,10 @@ class TrimmerProvider extends BaseToolProvider {
     final hasAfter = total - end >= _minPiece;
 
     Future<String> tempPath(String suffix) => ffmpeg.createOutputPath(
-        suffix: suffix, extension: 'mp4', baseName: inputPath);
+      suffix: suffix,
+      extension: 'mp4',
+      baseName: inputPath,
+    );
 
     return runJob(
       suffix: switch (mode) {
@@ -248,11 +312,15 @@ class TrimmerProvider extends BaseToolProvider {
     );
   }
 
-  Future<bool> saveAllToGallery() async {
-    var allOk = _partPaths.isNotEmpty;
-    for (final path in _partPaths) {
-      final ok = await storage.saveVideoToGallery(path);
+  Future<bool> saveAllToGallery({
+    void Function(double progress)? onProgress,
+  }) async {
+    if (_partPaths.isEmpty) return false;
+    var allOk = true;
+    for (var i = 0; i < _partPaths.length; i++) {
+      final ok = await storage.saveVideoToGallery(_partPaths[i]);
       allOk = allOk && ok;
+      onProgress?.call((i + 1) / _partPaths.length);
     }
     return allOk;
   }
@@ -277,10 +345,17 @@ class TrimmerProvider extends BaseToolProvider {
   }
 
   @override
+  void dispose() {
+    _discardFilmstrip();
+    playbackPosition.dispose();
+    super.dispose();
+  }
+
+  @override
   void onReset() {
     _videoDuration = 0;
     _trimRange = const RangeValues(0, 0);
-    _filmstrip = const [];
+    _discardFilmstrip();
     _partPaths = [];
   }
 }

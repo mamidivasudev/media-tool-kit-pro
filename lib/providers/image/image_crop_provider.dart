@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:ui';
 import 'dart:typed_data';
 
 import '../../core/services/image_service.dart';
@@ -18,9 +18,20 @@ enum CropRatio {
   const CropRatio(this.label, this.ratio);
 }
 
-/// Provider for the crop tool. The screen shows the crop frame and hands the
-/// cropped bytes to [processCropped].
+/// Exports the selected preview rectangle from the original image.
 class ImageCropProvider extends BaseImageProvider {
+  String resultDetails = '';
+
+  @override
+  Future<void> onSuccess(String outputPath) async {
+    await super.onSuccess(outputPath);
+    final info = await ffmpeg.probe(outputPath);
+    final formatLabel = ImageFormat.of(outputPath).label;
+    resultDetails = info.width > 0 && info.height > 0
+        ? '$dimensionsText \u2192 ${info.width} \u00d7 ${info.height} px \u00b7 $formatLabel'
+        : '$outputSizeText \u00b7 $formatLabel';
+  }
+
   CropRatio _ratio = CropRatio.free;
   ImageFormat? _format;
 
@@ -40,22 +51,36 @@ class ImageCropProvider extends BaseImageProvider {
     notifyListeners();
   }
 
-  Future<void> processCropped(Uint8List bytes) {
+  Future<void> processCrop(Rect area, Uint8List preview) {
+    if (!identical(preview, workBytes) || !isReady || area.isEmpty) {
+      return Future.value();
+    }
+    // The preview is a normalized PNG. IHDR stores its displayed dimensions.
+    final header = ByteData.sublistView(preview);
+    final w = header.getUint32(16);
+    final h = header.getUint32(20);
+    final rect = Rect.fromLTRB(
+      area.left / w,
+      area.top / h,
+      area.right / w,
+      area.bottom / h,
+    ).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    if (rect.isEmpty) return Future.value();
     final target = format;
+    final input = inputPath!;
     return runJob(
       suffix: 'cropped',
       extension: target.extension,
       failMessage: 'Cropping failed.',
-      job: (out, onProgress) async {
-        final tmp = await imageTools.tempPath('png', 'crop');
-        try {
-          await File(tmp).writeAsBytes(bytes, flush: true);
-          return await imageTools.convert(
-              input: tmp, output: out, target: target, quality: 95);
-        } finally {
-          await File(tmp).delete().catchError((_) => File(tmp));
-        }
-      },
+      job: (out, _) => imageTools.crop(
+        input: input,
+        output: out,
+        target: target,
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      ),
     );
   }
 

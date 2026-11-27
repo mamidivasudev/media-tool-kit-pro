@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/services/ffmpeg_service.dart';
 import '../../providers/extract_mp3_provider.dart';
@@ -14,7 +14,8 @@ class ExtractMp3Screen extends StatelessWidget {
     return ToolScaffold<ExtractMp3Provider>(
       title: 'Extract Audio',
       infoIcon: Icons.music_note_rounded,
-      infoText: 'Pull the audio track out of a video and save it as '
+      infoText:
+          'Pull the audio track out of a video and save it as '
           'MP3, M4A or WAV.',
       progressMessage: 'Extracting audio...',
       children: (context, p) => [
@@ -64,6 +65,7 @@ class ExtractMp3Screen extends StatelessWidget {
             color: Colors.teal,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

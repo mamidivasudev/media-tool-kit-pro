@@ -12,7 +12,8 @@ class SlideshowScreen extends StatelessWidget {
     return ToolScaffold<SlideshowProvider>(
       title: 'Slideshow Maker',
       infoIcon: Icons.slideshow_rounded,
-      infoText: 'Turn pictures into a video, with music if you like. '
+      infoText:
+          'Turn pictures into a video, with music if you like. '
           'Drag the list to change the order.',
       progressMessage: 'Creating slideshow...',
       children: (context, p) => [
@@ -49,8 +50,11 @@ class SlideshowScreen extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.audio_file_rounded),
-              title: Text(FileUtils.getFileName(p.audioPath!),
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(
+                FileUtils.getFileName(p.audioPath!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.close_rounded),
                 onPressed: p.removeAudio,
@@ -61,7 +65,8 @@ class SlideshowScreen extends StatelessWidget {
             icon: const Icon(Icons.audiotrack_rounded),
             label: Text(p.audioPath == null ? 'Add music' : 'Change music'),
             style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48)),
+              minimumSize: const Size(double.infinity, 48),
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -83,6 +88,7 @@ class SlideshowScreen extends StatelessWidget {
             filePath: p.outputPath!,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

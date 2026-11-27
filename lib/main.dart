@@ -37,9 +37,8 @@ import 'features/home/home_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Remove leftovers from earlier sessions. Not awaited, so start-up is fast.
   FFmpegService.instance.clearCache();
-  FileService.instance.clearPickedFiles();
+  await FileService.instance.clearPickedFiles();
 
   runApp(
     MultiProvider(
@@ -97,8 +96,9 @@ class VideoToolkitApp extends StatelessWidget {
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
-                statusBarIconBrightness:
-                    dark ? Brightness.light : Brightness.dark,
+                statusBarIconBrightness: dark
+                    ? Brightness.light
+                    : Brightness.dark,
                 statusBarBrightness: dark ? Brightness.dark : Brightness.light,
               ),
               child: child ?? const SizedBox.shrink(),
@@ -111,31 +111,76 @@ class VideoToolkitApp extends StatelessWidget {
   }
 
   ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final base = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF6366F1),
+      brightness: brightness,
+    );
+    final colorScheme = isDark
+        ? base.copyWith(
+            surface: const Color(0xFF0B0E14),
+            surfaceContainerLowest: const Color(0xFF07090E),
+            surfaceContainerLow: const Color(0xFF121621),
+            surfaceContainer: const Color(0xFF171C2A),
+            surfaceContainerHigh: const Color(0xFF1E2436),
+            surfaceContainerHighest: const Color(0xFF262D42),
+          )
+        : base.copyWith(
+            surface: const Color(0xFFF7F8FC),
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: const Color(0xFFF2F4FA),
+            surfaceContainer: const Color(0xFFEEF1F8),
+            surfaceContainerHigh: const Color(0xFFE5E9F3),
+          );
+
     return ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6750A4),
-        brightness: brightness,
-      ),
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
       fontFamily: 'Roboto',
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        scrolledUnderElevation: 1,
+        scrolledUnderElevation: 0,
+        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
+        color: colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(double.infinity, 52),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
           ),
         ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(double.infinity, 52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

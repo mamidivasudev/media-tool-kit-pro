@@ -9,7 +9,13 @@ enum ProcessingState { idle, loading, processing, done, error }
 
 /// Shared behaviour for every single-input tool: picking a file, running one
 /// FFmpeg job with progress, cancelling, saving and sharing the result.
-abstract class BaseToolProvider extends ChangeNotifier {
+abstract interface class ExportStatus implements Listenable {
+  ProcessingState get state;
+  double get progress;
+  String? get inputPath;
+}
+
+abstract class BaseToolProvider extends ChangeNotifier implements ExportStatus {
   final ffmpeg = FFmpegService.instance;
   final fileService = FileService.instance;
   final storage = StorageService.instance;
@@ -19,6 +25,7 @@ abstract class BaseToolProvider extends ChangeNotifier {
   ProcessingState _state = ProcessingState.idle;
   double _progress = 0;
   String _errorMessage = '';
+  MediaJob? _activeJob;
   bool _disposed = false;
 
   String? get inputPath => _inputPath;
@@ -28,7 +35,8 @@ abstract class BaseToolProvider extends ChangeNotifier {
   String get errorMessage => _errorMessage;
   bool get hasInput => _inputPath != null;
   bool get hasOutput => _outputPath != null;
-  bool get isBusy => _state == ProcessingState.processing;
+  bool get isBusy =>
+      _state == ProcessingState.processing || _state == ProcessingState.loading;
 
   /// Called after a new input file has been chosen and reset.
   @protected
@@ -47,13 +55,19 @@ abstract class BaseToolProvider extends ChangeNotifier {
 
   /// Sets [path] as the input and clears any previous result.
   Future<void> setInput(String path) async {
+    if (isBusy) return;
+    _state = ProcessingState.loading;
     await _discardOutput();
     _inputPath = path;
-    _state = ProcessingState.loading;
     _progress = 0;
     _errorMessage = '';
-    notifyListeners();
-    await onInputChanged(path);
+    try {
+      final loading = MediaJob().run(() => onInputChanged(path));
+      notifyListeners();
+      await loading;
+    } catch (e) {
+      reportError(e.toString());
+    }
     if (_state == ProcessingState.loading) _state = ProcessingState.idle;
     notifyListeners();
   }
@@ -64,55 +78,57 @@ abstract class BaseToolProvider extends ChangeNotifier {
     required String suffix,
     required String extension,
     required Future<bool> Function(
-            String outputPath, void Function(double) onProgress)
-        job,
+      String outputPath,
+      void Function(double) onProgress,
+    )
+    job,
     String failMessage = 'Processing failed. Please try again.',
   }) async {
     if (isBusy) return;
-
-    // Jobs that do not use FFmpeg must not see stale results from the last one.
-    ffmpeg.lastError = '';
-    ffmpeg.wasCancelled = false;
-
-    await _discardOutput();
+    final operation = MediaJob();
+    _activeJob = operation;
     _state = ProcessingState.processing;
     _progress = 0;
     _errorMessage = '';
     notifyListeners();
 
-    try {
-      final outPath = await ffmpeg.createOutputPath(
-        suffix: suffix,
-        extension: extension,
-        baseName: _inputPath,
-      );
-      var lastShown = -1;
-      final ok = await job(outPath, (value) {
-        final percent = (value * 100).floor();
-        if (percent == lastShown) return;
-        lastShown = percent;
-        _progress = value;
-        _notify();
-      });
+    await operation.run(() async {
+      try {
+        await _discardOutput();
+        final outPath = await ffmpeg.createOutputPath(
+          suffix: suffix,
+          extension: extension,
+          baseName: _inputPath,
+        );
+        var lastShown = -1;
+        final ok = await job(outPath, (value) {
+          final percent = (value * 100).floor();
+          if (percent == lastShown) return;
+          lastShown = percent;
+          _progress = value;
+          _notify();
+        });
 
-      if (ok && await File(outPath).exists()) {
-        _outputPath = outPath;
-        _state = ProcessingState.done;
-        await onSuccess(outPath);
-      } else if (ffmpeg.wasCancelled) {
-        _state = ProcessingState.idle;
-        await File(outPath).delete().catchError((_) => File(outPath));
-      } else {
+        if (ok && !operation.cancelled && await File(outPath).exists()) {
+          _outputPath = outPath;
+          await onSuccess(outPath);
+          _state = ProcessingState.done;
+        } else if (ffmpeg.wasCancelled) {
+          _state = ProcessingState.idle;
+          await File(outPath).delete().catchError((_) => File(outPath));
+        } else {
+          _state = ProcessingState.error;
+          _errorMessage = ffmpeg.lastError.isNotEmpty
+              ? '$failMessage\n${ffmpeg.lastError}'
+              : failMessage;
+          await File(outPath).delete().catchError((_) => File(outPath));
+        }
+      } catch (e) {
         _state = ProcessingState.error;
-        _errorMessage = ffmpeg.lastError.isNotEmpty
-            ? '$failMessage\n${ffmpeg.lastError}'
-            : failMessage;
-        await File(outPath).delete().catchError((_) => File(outPath));
+        _errorMessage = e.toString();
       }
-    } catch (e) {
-      _state = ProcessingState.error;
-      _errorMessage = e.toString();
-    }
+    });
+    _activeJob = null;
     _notify();
   }
 
@@ -137,9 +153,10 @@ abstract class BaseToolProvider extends ChangeNotifier {
   }
 
   /// Stops the running job.
-  Future<void> cancel() => ffmpeg.cancel();
+  Future<void> cancel() async => _activeJob?.cancel();
 
   void reset() {
+    if (isBusy) return;
     _discardOutput();
     _inputPath = null;
     _state = ProcessingState.idle;

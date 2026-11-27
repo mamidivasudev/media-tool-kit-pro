@@ -19,7 +19,8 @@ class _PassportScreenState extends State<PassportScreen> {
     return ToolScaffold<PassportProvider>(
       title: 'Passport Photo',
       infoIcon: Icons.badge_rounded,
-      infoText: 'Frame the face inside the box, pick the photo size, and get '
+      infoText:
+          'Frame the face inside the box, pick the photo size, and get '
           'a print-ready sheet. Use a photo with a plain background.',
       progressMessage: 'Creating photo...',
       scrollable: false,
@@ -42,12 +43,7 @@ class _PassportScreenState extends State<PassportScreen> {
                       onSave: p.saveToGallery,
                       onSaveToDevice: p.saveToDevice,
                       onShare: p.share,
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: p.discardResult,
-                      icon: const Icon(Icons.edit_rounded),
-                      label: const Text('Adjust again'),
+                      onEdit: p.discardResult,
                     ),
                   ],
                 ),
@@ -124,15 +120,17 @@ class _PassportScreenState extends State<PassportScreen> {
                   onPressed: p.isBusy ? null : p.pickImage,
                   icon: const Icon(Icons.image_rounded),
                   label: Text(p.hasInput ? 'Change' : 'Select Photo'),
-                  style:
-                      OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed:
-                      bytes != null && !p.isBusy ? _controller.crop : null,
+                  onPressed: bytes != null && !p.isBusy
+                      ? _controller.crop
+                      : null,
                   icon: const Icon(Icons.check_rounded),
                   label: const Text('Create'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),

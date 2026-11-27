@@ -28,6 +28,10 @@ class SplitterProvider extends BaseToolProvider {
   bool get precise => _precise;
   bool get sequence => _sequence;
   List<String> get partPaths => List.unmodifiable(_partPaths);
+  static int supportedParts(double seconds) =>
+      (seconds / minSegment).floor().clamp(0, maxParts);
+
+  int get availableParts => supportedParts(_videoDuration);
   double get partLength => _videoDuration / _parts;
 
   /// The pieces that will be exported with the current settings.
@@ -39,7 +43,7 @@ class SplitterProvider extends BaseToolProvider {
         for (var i = 0; i < _parts; i++)
           (
             start: i * length,
-            end: i == _parts - 1 ? _videoDuration : (i + 1) * length
+            end: i == _parts - 1 ? _videoDuration : (i + 1) * length,
           ),
       ];
     }
@@ -64,10 +68,11 @@ class SplitterProvider extends BaseToolProvider {
     _points.clear();
     if (duration == null) {
       reportError(
-          'Could not read this video. It may be damaged or unsupported.');
+        'Could not read this video. It may be damaged or unsupported.',
+      );
     } else {
       // Never offer more parts than the video can support.
-      final most = _videoDuration.floor().clamp(minParts, maxParts);
+      final most = availableParts.clamp(minParts, maxParts);
       if (_parts > most) _parts = most;
     }
   }
@@ -78,7 +83,7 @@ class SplitterProvider extends BaseToolProvider {
   }
 
   void setParts(int value) {
-    _parts = value.clamp(minParts, maxParts);
+    _parts = value.clamp(minParts, availableParts.clamp(minParts, maxParts));
     notifyListeners();
   }
 
@@ -160,11 +165,15 @@ class SplitterProvider extends BaseToolProvider {
     );
   }
 
-  Future<bool> saveAllToGallery() async {
-    var allOk = _partPaths.isNotEmpty;
-    for (final path in _partPaths) {
-      final ok = await storage.saveVideoToGallery(path);
+  Future<bool> saveAllToGallery({
+    void Function(double progress)? onProgress,
+  }) async {
+    if (_partPaths.isEmpty) return false;
+    var allOk = true;
+    for (var i = 0; i < _partPaths.length; i++) {
+      final ok = await storage.saveVideoToGallery(_partPaths[i]);
       allOk = allOk && ok;
+      onProgress?.call((i + 1) / _partPaths.length);
     }
     return allOk;
   }

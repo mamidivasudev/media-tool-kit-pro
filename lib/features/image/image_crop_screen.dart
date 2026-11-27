@@ -12,14 +12,15 @@ class ImageCropScreen extends StatefulWidget {
 }
 
 class _ImageCropScreenState extends State<ImageCropScreen> {
-  final _controller = CropController();
+  (Object, CropRatio, Rect)? _selection;
 
   @override
   Widget build(BuildContext context) {
     return ToolScaffold<ImageCropProvider>(
       title: 'Crop Image',
       infoIcon: Icons.crop_rounded,
-      infoText: 'Drag the corners to choose the part to keep, or pick a '
+      infoText:
+          'Drag the corners to choose the part to keep, or pick a '
           'fixed shape such as 1:1 or 16:9.',
       progressMessage: 'Cropping image...',
       scrollable: false,
@@ -32,18 +33,13 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                   children: [
                     ResultPanel(
                       title: 'Image cropped!',
-                      detail: p.outputSizeText,
+                      detail: p.resultDetails,
                       filePath: p.outputPath!,
                       kind: ResultKind.image,
                       onSave: p.saveToGallery,
                       onSaveToDevice: p.saveToDevice,
                       onShare: p.share,
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: p.discardResult,
-                      icon: const Icon(Icons.edit_rounded),
-                      label: const Text('Crop again'),
+                      onEdit: p.discardResult,
                     ),
                   ],
                 ),
@@ -69,24 +65,15 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                     child: Crop(
                       key: ValueKey('${p.inputPath}-${p.ratio.name}'),
                       image: bytes,
-                      controller: _controller,
+
                       aspectRatio: p.ratio.ratio,
                       baseColor: Theme.of(context).colorScheme.surface,
                       maskColor: Colors.black54,
                       progressIndicator: const CircularProgressIndicator(),
-                      onCropped: (result) {
-                        switch (result) {
-                          case CropSuccess(:final croppedImage):
-                            p.processCropped(croppedImage);
-                          case CropFailure():
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Could not crop this picture.'),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                        }
+                      onMoved: (_, area) {
+                        _selection = (bytes, p.ratio, area);
                       },
+                      onCropped: (_) {},
                     ),
                   ),
           ),
@@ -116,15 +103,24 @@ class _ImageCropScreenState extends State<ImageCropScreen> {
                   onPressed: p.isBusy ? null : p.pickImage,
                   icon: const Icon(Icons.image_rounded),
                   label: Text(p.hasInput ? 'Change' : 'Select Image'),
-                  style:
-                      OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed:
-                      bytes != null && !p.isBusy ? _controller.crop : null,
+                  onPressed: bytes != null && !p.isBusy
+                      ? () {
+                          final selection = _selection;
+                          if (selection != null &&
+                              identical(selection.$1, bytes) &&
+                              selection.$2 == p.ratio) {
+                            p.processCrop(selection.$3, bytes);
+                          }
+                        }
+                      : null,
                   icon: const Icon(Icons.crop_rounded),
                   label: const Text('Crop'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),

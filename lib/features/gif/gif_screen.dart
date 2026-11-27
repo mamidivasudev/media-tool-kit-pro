@@ -12,7 +12,8 @@ class GifScreen extends StatelessWidget {
     return ToolScaffold<GifProvider>(
       title: 'Video to GIF',
       infoIcon: Icons.gif_box_rounded,
-      infoText: 'Turn a short part of a video into an animated GIF '
+      infoText:
+          'Turn a short part of a video into an animated GIF '
           '(up to ${GifProvider.maxGifSeconds.toInt()} seconds).',
       progressMessage: 'Creating GIF...',
       children: (context, p) => [
@@ -75,6 +76,7 @@ class GifScreen extends StatelessWidget {
             kind: ResultKind.image,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

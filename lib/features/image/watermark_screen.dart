@@ -34,7 +34,8 @@ class _WatermarkScreenState extends State<WatermarkScreen> {
     return ToolScaffold<WatermarkProvider>(
       title: 'Watermark',
       infoIcon: Icons.water_drop_rounded,
-      infoText: 'Write your name or add a logo on a picture to protect it '
+      infoText:
+          'Write your name or add a logo on a picture to protect it '
           'or brand it.',
       progressMessage: 'Adding watermark...',
       children: (context, p) => [
@@ -62,8 +63,11 @@ class _WatermarkScreenState extends State<WatermarkScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.image_rounded),
-              title: Text(FileUtils.getFileName(p.logoPath!),
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(
+                FileUtils.getFileName(p.logoPath!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: IconButton(
                 icon: const Icon(Icons.close_rounded),
                 onPressed: p.removeLogo,
@@ -73,9 +77,11 @@ class _WatermarkScreenState extends State<WatermarkScreen> {
             onPressed: p.isBusy ? null : p.pickLogo,
             icon: const Icon(Icons.add_photo_alternate_rounded),
             label: Text(
-                p.logoPath == null ? 'Add a logo (optional)' : 'Change logo'),
+              p.logoPath == null ? 'Add a logo (optional)' : 'Change logo',
+            ),
             style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 48)),
+              minimumSize: const Size(double.infinity, 48),
+            ),
           ),
           const SizedBox(height: 20),
           const SectionTitle('Position'),
@@ -137,6 +143,7 @@ class _WatermarkScreenState extends State<WatermarkScreen> {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
@@ -175,8 +182,11 @@ class _PositionGrid extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: provider.position == pos
-                      ? Icon(Icons.water_drop_rounded,
-                          size: 18, color: colorScheme.onPrimary)
+                      ? Icon(
+                          Icons.water_drop_rounded,
+                          size: 18,
+                          color: colorScheme.onPrimary,
+                        )
                       : null,
                 ),
               ),

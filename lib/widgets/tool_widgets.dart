@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../providers/base_provider.dart';
 
 import 'progress_overlay.dart';
+import 'gallery_save_button.dart';
 import 'shared_widgets.dart';
 import 'video_preview.dart';
 import 'video_thumbnail.dart';
@@ -23,6 +24,7 @@ class ToolScaffold<T extends BaseToolProvider> extends StatelessWidget {
   /// Set to false for screens that fill the page (for example with a crop
   /// area) and place an [Expanded] widget in [children].
   final bool scrollable;
+  final Widget Function(BuildContext, T)? primaryAction;
 
   const ToolScaffold({
     super.key,
@@ -32,6 +34,7 @@ class ToolScaffold<T extends BaseToolProvider> extends StatelessWidget {
     required this.progressMessage,
     required this.children,
     this.scrollable = true,
+    this.primaryAction,
   });
 
   Widget _body(BuildContext context, T provider) {
@@ -72,10 +75,27 @@ class ToolScaffold<T extends BaseToolProvider> extends StatelessWidget {
           builder: (context, provider, _) {
             return Stack(
               children: [
-                _body(context, provider),
-                if (provider.isBusy)
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  child: KeyedSubtree(
+                    key: ValueKey(provider.state),
+                    child: Column(
+                      children: [
+                        Expanded(child: _body(context, provider)),
+                        if (primaryAction != null &&
+                            provider.state != ProcessingState.done)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                            child: primaryAction!(context, provider),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (provider.state == ProcessingState.processing)
                   Positioned.fill(
                     child: ProgressOverlay(
+                      onCancel: provider.cancel,
                       progress: provider.progress,
                       message: progressMessage,
                     ),
@@ -333,10 +353,9 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: Theme.of(context)
-          .textTheme
-          .titleSmall
-          ?.copyWith(fontWeight: FontWeight.w700),
+      style: Theme.of(
+        context,
+      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
     );
   }
 }
@@ -375,9 +394,9 @@ class LabeledSlider extends StatelessWidget {
             Text(
               valueText,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
           ],
         ),
@@ -430,6 +449,7 @@ class ResultPanel extends StatefulWidget {
   final Future<bool> Function()? onSave;
   final Future<bool> Function()? onSaveToDevice;
   final Future<void> Function() onShare;
+  final VoidCallback? onEdit;
   final String saveLabel;
 
   const ResultPanel({
@@ -441,6 +461,7 @@ class ResultPanel extends StatefulWidget {
     this.kind = ResultKind.video,
     this.color = Colors.green,
     this.onSave,
+    this.onEdit,
     this.onSaveToDevice,
     this.saveLabel = 'Save to Gallery',
   });
@@ -491,8 +512,10 @@ class _ResultPanelState extends State<ResultPanel> {
                   children: [
                     Text(
                       widget.title,
-                      style: textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700, color: color),
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
                     ),
                     if (widget.detail != null)
                       Text(widget.detail!, style: textTheme.bodySmall),
@@ -512,46 +535,40 @@ class _ResultPanelState extends State<ResultPanel> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Center(
-              child: Icon(Icons.picture_as_pdf_rounded,
-                  size: 56, color: Colors.redAccent),
+              child: Icon(
+                Icons.picture_as_pdf_rounded,
+                size: 56,
+                color: Colors.redAccent,
+              ),
             ),
           ),
           const SizedBox(height: 12),
         ],
         if (widget.kind == ResultKind.image) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+          Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .outlineVariant
+                    .withValues(alpha: 0.4),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: Image.file(File(widget.filePath), fit: BoxFit.contain),
           ),
           const SizedBox(height: 12),
         ],
-        if (widget.kind == ResultKind.video) ...[
-          FilledButton.icon(
-            onPressed: () => setState(() => _showPreview = !_showPreview),
-            icon: Icon(_showPreview
-                ? Icons.visibility_off_rounded
-                : Icons.play_circle_outline_rounded),
-            label: Text(_showPreview ? 'Hide Preview' : 'Preview'),
-          ),
-          if (_showPreview) ...[
-            const SizedBox(height: 12),
-            VideoPreview(filePath: widget.filePath),
-          ],
-          const SizedBox(height: 12),
-        ],
         if (widget.onSave != null)
-          FilledButton.tonalIcon(
-            onPressed: _saving
-                ? null
-                : () => _save(widget.onSave!, 'Saved to gallery!'),
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.save_alt_rounded),
-            label: Text(widget.saveLabel),
-            style: FilledButton.styleFrom(minimumSize: fullWidth),
+          GallerySaveButton(
+            save: widget.onSave!,
+            resetKey: widget.filePath,
+            label: widget.saveLabel,
+            enabled: !_saving,
+            onBusyChanged: (busy) => setState(() => _saving = busy),
           ),
         if (widget.onSaveToDevice != null)
           FilledButton.tonalIcon(
@@ -569,6 +586,28 @@ class _ResultPanelState extends State<ResultPanel> {
           label: const Text('Share'),
           style: OutlinedButton.styleFrom(minimumSize: fullWidth),
         ),
+        if (widget.onEdit != null)
+          TextButton.icon(
+            onPressed: widget.onEdit,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit again'),
+          ),
+        if (widget.kind == ResultKind.video) ...[
+          TextButton.icon(
+            onPressed: () => setState(() => _showPreview = !_showPreview),
+            icon: Icon(
+              _showPreview
+                  ? Icons.visibility_off_rounded
+                  : Icons.play_circle_outline_rounded,
+            ),
+            label: Text(_showPreview ? 'Hide Preview' : 'Preview'),
+          ),
+          if (_showPreview) ...[
+            const SizedBox(height: 12),
+            VideoPreview(filePath: widget.filePath),
+          ],
+          const SizedBox(height: 12),
+        ],
       ],
     );
   }

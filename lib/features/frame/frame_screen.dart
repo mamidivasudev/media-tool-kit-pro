@@ -50,6 +50,7 @@ class FrameScreen extends StatelessWidget {
             kind: ResultKind.image,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

@@ -42,6 +42,7 @@ class RotateScreen extends StatelessWidget {
             filePath: p.outputPath!,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

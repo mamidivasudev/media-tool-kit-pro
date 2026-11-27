@@ -11,7 +11,8 @@ class ImagesToPdfScreen extends StatelessWidget {
     return ToolScaffold<ImagesToPdfProvider>(
       title: 'Images to PDF',
       infoIcon: Icons.picture_as_pdf_rounded,
-      infoText: 'Put several pictures into one PDF, one picture per page. '
+      infoText:
+          'Put several pictures into one PDF, one picture per page. '
           'Drag to change the order.',
       progressMessage: 'Creating PDF...',
       children: (context, p) => [
@@ -60,6 +61,7 @@ class ImagesToPdfScreen extends StatelessWidget {
             kind: ResultKind.document,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

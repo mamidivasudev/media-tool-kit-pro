@@ -11,7 +11,8 @@ class CompressorScreen extends StatelessWidget {
     return ToolScaffold<CompressorProvider>(
       title: 'Video Compressor',
       infoIcon: Icons.compress_rounded,
-      infoText: 'Reduce video file size by choosing a quality level '
+      infoText:
+          'Reduce video file size by choosing a quality level '
           'and, wjatoptionally, a smaller resolution.',
       progressMessage: 'Compressing video...',
       children: (context, p) => [
@@ -26,8 +27,10 @@ class CompressorScreen extends StatelessWidget {
             children: [
               const Icon(Icons.storage_rounded, size: 16),
               const SizedBox(width: 6),
-              Text('Original size: ${p.originalSizeFormatted}',
-                  style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                'Original size: ${p.originalSizeFormatted}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
           const SizedBox(height: 24),
@@ -58,6 +61,7 @@ class CompressorScreen extends StatelessWidget {
             color: Colors.blue,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
@@ -133,8 +137,9 @@ class _LevelChip extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color:
-                selected ? color.withValues(alpha: 0.15) : Colors.transparent,
+            color: selected
+                ? color.withValues(alpha: 0.15)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected ? color : Colors.grey.withValues(alpha: 0.3),
@@ -181,14 +186,16 @@ class _SizeComparison extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SizeRow(
-              label: 'Original',
-              value: provider.originalSizeFormatted,
-              color: Colors.orange),
+            label: 'Original',
+            value: provider.originalSizeFormatted,
+            color: Colors.orange,
+          ),
           const SizedBox(height: 6),
           _SizeRow(
-              label: 'Compressed',
-              value: provider.compressedSizeFormatted,
-              color: Colors.blue),
+            label: 'Compressed',
+            value: provider.compressedSizeFormatted,
+            color: Colors.blue,
+          ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
             value: (100 - provider.savedPercentage) / 100,
@@ -216,8 +223,11 @@ class _SizeRow extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  const _SizeRow(
-      {required this.label, required this.value, required this.color});
+  const _SizeRow({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +238,9 @@ class _SizeRow extends StatelessWidget {
         Text(
           value,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
-              ),
+            color: color,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     );

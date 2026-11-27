@@ -13,15 +13,17 @@ class ImageCompressScreen extends StatelessWidget {
     return ToolScaffold<ImageCompressProvider>(
       title: 'Image Compressor',
       infoIcon: Icons.compress_rounded,
-      infoText: 'Make a picture smaller to upload or share. Choose a quality, '
+      infoText:
+          'Make a picture smaller to upload or share. Choose a quality, '
           'or set the exact size you need, such as under 100 KB.',
       progressMessage: 'Compressing image...',
       children: (context, p) => [
         ImagePickSection(
           path: p.inputPath,
-          details: [p.dimensionsText, p.inputSizeText]
-              .where((e) => e.isNotEmpty && e != '--')
-              .join(' · '),
+          details: [
+            p.dimensionsText,
+            p.inputSizeText,
+          ].where((e) => e.isNotEmpty && e != '--').join(' · '),
           enabled: !p.isBusy,
           onPick: p.pickImage,
         ),
@@ -85,6 +87,7 @@ class ImageCompressScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
@@ -104,8 +107,9 @@ class _CustomKbField extends StatefulWidget {
 }
 
 class _CustomKbFieldState extends State<_CustomKbField> {
-  late final TextEditingController _controller =
-      TextEditingController(text: '${widget.value}');
+  late final TextEditingController _controller = TextEditingController(
+    text: '${widget.value}',
+  );
 
   @override
   void didUpdateWidget(covariant _CustomKbField old) {

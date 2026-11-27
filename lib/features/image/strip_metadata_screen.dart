@@ -11,15 +11,17 @@ class StripMetadataScreen extends StatelessWidget {
     return ToolScaffold<StripMetadataProvider>(
       title: 'Remove Metadata',
       infoIcon: Icons.shield_rounded,
-      infoText: 'Photos can carry hidden details: where they were taken, '
+      infoText:
+          'Photos can carry hidden details: where they were taken, '
           'the phone model and the date. Remove them before you share.',
       progressMessage: 'Cleaning image...',
       children: (context, p) => [
         ImagePickSection(
           path: p.inputPath,
-          details: [p.dimensionsText, p.inputSizeText]
-              .where((e) => e.isNotEmpty && e != '--')
-              .join(' · '),
+          details: [
+            p.dimensionsText,
+            p.inputSizeText,
+          ].where((e) => e.isNotEmpty && e != '--').join(' · '),
           enabled: !p.isBusy,
           onPick: p.pickImage,
         ),
@@ -43,6 +45,7 @@ class StripMetadataScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
@@ -71,8 +74,11 @@ class _RemovedList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(
               children: [
-                Icon(icon,
-                    size: 18, color: Theme.of(context).colorScheme.primary),
+                Icon(
+                  icon,
+                  size: 18,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 const SizedBox(width: 10),
                 Text(label),
               ],

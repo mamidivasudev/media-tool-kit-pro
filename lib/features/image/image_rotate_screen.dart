@@ -11,7 +11,8 @@ class ImageRotateScreen extends StatelessWidget {
     return ToolScaffold<ImageRotateProvider>(
       title: 'Rotate & Flip Image',
       infoIcon: Icons.rotate_right_rounded,
-      infoText: 'Turn a picture, mirror it, or straighten a tilted photo '
+      infoText:
+          'Turn a picture, mirror it, or straighten a tilted photo '
           'with a custom angle.',
       progressMessage: 'Rotating image...',
       children: (context, p) => [
@@ -63,6 +64,7 @@ class ImageRotateScreen extends StatelessWidget {
             onSave: p.saveToGallery,
             onSaveToDevice: p.saveToDevice,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],

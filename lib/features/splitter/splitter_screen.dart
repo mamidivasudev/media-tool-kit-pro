@@ -16,62 +16,19 @@ class SplitterScreen extends StatelessWidget {
     return ToolScaffold<SplitterProvider>(
       title: 'Video Splitter',
       infoIcon: Icons.content_cut_rounded,
-      infoText: 'Play the video, tap "Add Split Point" where you want a cut, '
+      infoText:
+          'Play the video, tap "Add Split Point" where you want a cut, '
           'or split it into equal parts.',
       progressMessage: 'Splitting video...',
+      primaryAction: (context, p) => ProcessButton(
+        label: p.canProcess
+            ? 'Export ${p.segments.length} clips'
+            : 'Split video',
+        icon: Icons.content_cut_rounded,
+        enabled: p.canProcess && !p.isBusy,
+        onPressed: p.process,
+      ),
       children: (context, p) => [
-        FilePickSection(
-          path: p.inputPath,
-          enabled: !p.isBusy,
-          onPick: p.pickVideo,
-        ),
-        if (p.state == ProcessingState.loading) ...[
-          const SizedBox(height: 24),
-          const Center(child: CircularProgressIndicator()),
-        ] else if (p.videoDuration > 0) ...[
-          const SizedBox(height: 16),
-          ChoiceSection<SplitMode>(
-            title: 'Split by',
-            values: SplitMode.values,
-            selected: p.mode,
-            labelOf: (m) =>
-                m == SplitMode.points ? 'Split points' : 'Equal parts',
-            onSelected: p.setMode,
-          ),
-          const SizedBox(height: 16),
-          if (p.mode == SplitMode.points)
-            _SplitEditor(key: ValueKey(p.inputPath), provider: p)
-          else
-            _EqualParts(provider: p),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Clip sequence'),
-            subtitle: const Text(
-                'Show the order on each video clip (e.g. 1/6). Re-encodes '
-                'the clips, so it is slower.'),
-            value: p.sequence,
-            onChanged: p.setSequence,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Precise cuts'),
-            subtitle: const Text(
-                'Slower, but clips start exactly on time. Off = fast copy '
-                'that may start a moment early.'),
-            value: p.precise || p.sequence,
-            onChanged: p.sequence ? null : p.setPrecise,
-          ),
-        ],
-        const SizedBox(height: 12),
-        ProcessButton(
-          label: p.mode == SplitMode.points && p.points.isNotEmpty
-              ? 'Split into ${p.segments.length} clips'
-              : 'Split Video',
-          icon: Icons.content_cut_rounded,
-          enabled: p.canProcess && !p.isBusy,
-          onPressed: p.process,
-        ),
         if (p.state == ProcessingState.done && p.partPaths.isNotEmpty) ...[
           const SizedBox(height: 24),
           PartsResult(
@@ -80,8 +37,56 @@ class SplitterScreen extends StatelessWidget {
             paths: p.partPaths,
             onSaveAll: p.saveAllToGallery,
             onShareAll: p.share,
+            onEdit: p.discardResult,
             onSharePart: p.sharePart,
           ),
+        ] else ...[
+          FilePickSection(
+            path: p.inputPath,
+            enabled: !p.isBusy,
+            onPick: p.pickVideo,
+          ),
+          if (p.state == ProcessingState.loading) ...[
+            const SizedBox(height: 24),
+            const Center(child: CircularProgressIndicator()),
+          ] else if (p.videoDuration > 0) ...[
+            const SizedBox(height: 16),
+            ChoiceSection<SplitMode>(
+              title: 'Split by',
+              values: SplitMode.values,
+              selected: p.mode,
+              labelOf: (m) =>
+                  m == SplitMode.points ? 'Split points' : 'Equal parts',
+              onSelected: p.setMode,
+            ),
+            const SizedBox(height: 16),
+            if (p.mode == SplitMode.points)
+              _SplitEditor(key: ValueKey(p.inputPath), provider: p)
+            else
+              _EqualParts(provider: p),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Clip sequence'),
+              subtitle: const Text(
+                'Show the order on each video clip (e.g. 1/6). Re-encodes '
+                'the clips, so it is slower.',
+              ),
+              value: p.sequence,
+              onChanged: p.setSequence,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Precise cuts'),
+              subtitle: const Text(
+                'Slower, but clips start exactly on time. Off = fast copy '
+                'that may start a moment early.',
+              ),
+              value: p.precise || p.sequence,
+              onChanged: p.sequence ? null : p.setPrecise,
+            ),
+          ],
+          const SizedBox(height: 12),
         ],
       ],
     );
@@ -95,9 +100,10 @@ class _EqualParts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final maxParts = provider.videoDuration
-        .floor()
-        .clamp(SplitterProvider.minParts, SplitterProvider.maxParts);
+    final maxParts = provider.availableParts.clamp(
+      SplitterProvider.minParts,
+      SplitterProvider.maxParts,
+    );
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -109,10 +115,9 @@ class _EqualParts extends StatelessWidget {
         children: [
           Text(
             'Duration: ${DurationUtils.formatSeconds(provider.videoDuration)}',
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           LabeledSlider(
@@ -154,11 +159,14 @@ class _SplitEditorState extends State<_SplitEditor> {
   void initState() {
     super.initState();
     _controller = VideoPlayerController.file(File(_p.inputPath!));
-    _controller.initialize().then((_) {
-      if (mounted) setState(() => _ready = true);
-    }).catchError((_) {
-      if (mounted) setState(() => _failed = true);
-    });
+    _controller
+        .initialize()
+        .then((_) {
+          if (mounted) setState(() => _ready = true);
+        })
+        .catchError((_) {
+          if (mounted) setState(() => _failed = true);
+        });
   }
 
   @override
@@ -182,11 +190,15 @@ class _SplitEditorState extends State<_SplitEditor> {
     _controller.pause();
     final ok = _p.addPoint(_position);
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Move the video a little: split points need at least '
-            '0.5 s from the ends and from each other.'),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Move the video a little: split points need at least '
+            '0.5 s from the ends and from each other.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -239,8 +251,11 @@ class _SplitEditorState extends State<_SplitEditor> {
                           shape: BoxShape.circle,
                         ),
                         padding: const EdgeInsets.all(12),
-                        child: const Icon(Icons.play_arrow_rounded,
-                            color: Colors.white, size: 40),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 40,
+                        ),
                       ),
                     ),
                   ),
@@ -262,8 +277,10 @@ class _SplitEditorState extends State<_SplitEditor> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(DurationUtils.formatSeconds(pos),
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      DurationUtils.formatSeconds(pos),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     Text(DurationUtils.formatSeconds(duration)),
                   ],
                 ),
@@ -287,7 +304,8 @@ class _SplitEditorState extends State<_SplitEditor> {
                         data: SliderTheme.of(context).copyWith(
                           overlayShape: SliderComponentShape.noOverlay,
                           thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 8),
+                            enabledThumbRadius: 8,
+                          ),
                           trackHeight: 4,
                         ),
                         child: Slider(
@@ -317,9 +335,11 @@ class _SplitEditorState extends State<_SplitEditor> {
               builder: (context, value, _) => IconButton.filledTonal(
                 onPressed: _togglePlay,
                 iconSize: 32,
-                icon: Icon(value.isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded),
+                icon: Icon(
+                  value.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                ),
               ),
             ),
             IconButton(
@@ -335,7 +355,8 @@ class _SplitEditorState extends State<_SplitEditor> {
           icon: const Icon(Icons.add_rounded),
           label: const Text('Add Split Point'),
           style: FilledButton.styleFrom(
-              minimumSize: const Size(double.infinity, 52)),
+            minimumSize: const Size(double.infinity, 52),
+          ),
         ),
         if (_p.points.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -346,10 +367,9 @@ class _SplitEditorState extends State<_SplitEditor> {
                   '${_p.points.length} split point'
                   '${_p.points.length == 1 ? '' : 's'} · '
                   '${_p.segments.length} clips',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               ),
               TextButton(
@@ -365,8 +385,11 @@ class _SplitEditorState extends State<_SplitEditor> {
               for (final point in _p.points)
                 InputChip(
                   label: Text(DurationUtils.formatSeconds(point)),
-                  avatar: Icon(Icons.content_cut_rounded,
-                      size: 16, color: scheme.primary),
+                  avatar: Icon(
+                    Icons.content_cut_rounded,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
                   onPressed: () => _seek(point),
                   onDeleted: () => _p.removePoint(point),
                 ),
@@ -402,7 +425,10 @@ class _MarkerPainter extends CustomPainter {
     for (final point in points) {
       final x = _inset + width * (point / duration);
       canvas.drawLine(
-          Offset(x, size.height / 2 - 14), Offset(x, size.height / 2 + 14), paint);
+        Offset(x, size.height / 2 - 14),
+        Offset(x, size.height / 2 + 14),
+        paint,
+      );
     }
   }
 

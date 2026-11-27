@@ -11,7 +11,8 @@ class SpeedScreen extends StatelessWidget {
     return ToolScaffold<SpeedProvider>(
       title: 'Speed Changer',
       infoIcon: Icons.speed_rounded,
-      infoText: 'Make a video slow motion or fast forward. '
+      infoText:
+          'Make a video slow motion or fast forward. '
           'The audio pitch stays natural.',
       progressMessage: 'Changing speed...',
       children: (context, p) => [
@@ -42,6 +43,7 @@ class SpeedScreen extends StatelessWidget {
             filePath: p.outputPath!,
             onSave: p.saveToGallery,
             onShare: p.share,
+            onEdit: p.discardResult,
           ),
         ],
       ],
