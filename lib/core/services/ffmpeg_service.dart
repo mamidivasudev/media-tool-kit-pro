@@ -827,4 +827,304 @@ class FFmpegService {
         '${m.toString().padLeft(2, '0')}:'
         '${s.toStringAsFixed(3).padLeft(6, '0')}';
   }
+
+  // ─── Wave 1 Video & Audio Operations ──────────────────────────────────────
+
+  /// Reverses video (and audio when present).
+  Future<bool> reverseVideo({
+    required String inputPath,
+    required String outputPath,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    final args = <String>['-i', inputPath, '-vf', 'reverse'];
+    if (info.hasAudio) {
+      args.addAll(['-af', 'areverse']);
+    }
+    args.addAll([..._h264Args(audio: info.hasAudio), outputPath]);
+    return _run(args, inputPath: inputPath, onProgress: onProgress);
+  }
+
+  /// Extracts frames from [inputPath] at [fps] into [outputPattern] (e.g. frame_%04d.png).
+  Future<bool> videoToImages({
+    required String inputPath,
+    required String outputPattern,
+    double fps = 1.0,
+    void Function(double progress)? onProgress,
+  }) => _run(
+    ['-i', inputPath, '-vf', 'fps=${fps.toStringAsFixed(3)}', outputPattern],
+    inputPath: inputPath,
+    onProgress: onProgress,
+  );
+
+  /// Crops a video centered to [aspectRatio] (width / height).
+  Future<bool> cropVideo({
+    required String inputPath,
+    required String outputPath,
+    required double aspectRatio,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    final w = info.width > 0 ? info.width : 1280;
+    final h = info.height > 0 ? info.height : 720;
+    int cropW;
+    int cropH;
+    if (w / h > aspectRatio) {
+      cropH = (h ~/ 2) * 2;
+      cropW = ((cropH * aspectRatio).round() ~/ 2) * 2;
+    } else {
+      cropW = (w ~/ 2) * 2;
+      cropH = ((cropW / aspectRatio).round() ~/ 2) * 2;
+    }
+    cropW = cropW.clamp(2, w);
+    cropH = cropH.clamp(2, h);
+    final vf = 'crop=$cropW:$cropH:(iw-$cropW)/2:(ih-$cropH)/2';
+    return _run(
+      [
+        '-i',
+        inputPath,
+        '-vf',
+        vf,
+        ..._h264Args(audio: info.hasAudio),
+        outputPath,
+      ],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Overlays [watermarkPath] onto [inputPath] at [overlayExpr] with [scaleFraction] of video width.
+  /// When [startSecs] and [endSecs] are provided, the watermark is only shown
+  /// during that time window.
+  Future<bool> watermarkVideo({
+    required String inputPath,
+    required String watermarkPath,
+    required String outputPath,
+    required String overlayExpr,
+    double scaleFraction = 0.22,
+    double opacity = 0.85,
+    double? startSecs,
+    double? endSecs,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    final vw = info.width > 0 ? info.width : 1280;
+    final wmW = ((vw * scaleFraction).round() ~/ 2) * 2;
+    final enablePart = (startSecs != null && endSecs != null)
+        ? ":enable='between(t,${startSecs.toStringAsFixed(2)},${endSecs.toStringAsFixed(2)})'"
+        : '';
+    final filter =
+        '[1:v]scale=${wmW.clamp(24, vw)}:-1,format=rgba,'
+        'colorchannelmixer=aa=${opacity.toStringAsFixed(2)}[wm];'
+        '[0:v][wm]overlay=$overlayExpr$enablePart';
+    return _run(
+      [
+        '-i',
+        inputPath,
+        '-i',
+        watermarkPath,
+        '-filter_complex',
+        filter,
+        ..._h264Args(audio: info.hasAudio),
+        outputPath,
+      ],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Burns subtitles from [subtitlePath] into [inputPath].
+  Future<bool> burnSubtitles({
+    required String inputPath,
+    required String subtitlePath,
+    required String outputPath,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    final escaped = subtitlePath
+        .replaceAll(r'\', '/')
+        .replaceAll(':', r'\:')
+        .replaceAll("'", r"\'");
+    return _run(
+      [
+        '-i',
+        inputPath,
+        '-vf',
+        "subtitles='$escaped'",
+        ..._h264Args(audio: info.hasAudio),
+        outputPath,
+      ],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Blurs the video using boxblur with [strength] (e.g. 4..20).
+  Future<bool> blurVideo({
+    required String inputPath,
+    required String outputPath,
+    int strength = 10,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    return _run(
+      [
+        '-i',
+        inputPath,
+        '-vf',
+        'boxblur=$strength:2',
+        ..._h264Args(audio: info.hasAudio),
+        outputPath,
+      ],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Scales video to [targetHeight] preserving aspect ratio (even width).
+  Future<bool> resizeVideo({
+    required String inputPath,
+    required String outputPath,
+    required int targetHeight,
+    void Function(double progress)? onProgress,
+  }) async {
+    final info = await probe(inputPath);
+    return _run(
+      [
+        '-i',
+        inputPath,
+        '-vf',
+        'scale=-2:$targetHeight',
+        ..._h264Args(audio: info.hasAudio),
+        outputPath,
+      ],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Trims an audio file between [startSecs] and [endSecs].
+  Future<bool> trimAudio({
+    required String inputPath,
+    required String outputPath,
+    required double startSecs,
+    required double endSecs,
+    double fadeInSecs = 0,
+    double fadeOutSecs = 0,
+    void Function(double progress)? onProgress,
+  }) {
+    final duration = (endSecs - startSecs).clamp(0.1, 86400.0);
+    final filters = <String>[];
+    if (fadeInSecs > 0) {
+      filters.add('afade=t=in:st=0:d=${fadeInSecs.toStringAsFixed(2)}');
+    }
+    if (fadeOutSecs > 0 && duration > fadeOutSecs) {
+      final st = duration - fadeOutSecs;
+      filters.add(
+        'afade=t=out:st=${st.toStringAsFixed(2)}:d=${fadeOutSecs.toStringAsFixed(2)}',
+      );
+    }
+    return _run(
+      [
+        '-ss',
+        _formatTime(startSecs),
+        '-t',
+        duration.toStringAsFixed(3),
+        '-i',
+        inputPath,
+        if (filters.isNotEmpty) ...['-af', filters.join(',')],
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '192k',
+        outputPath,
+      ],
+      expectedSecs: duration,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Merges multiple audio files into one MP3.
+  Future<bool> mergeAudio({
+    required List<String> inputPaths,
+    required String outputPath,
+    void Function(double progress)? onProgress,
+  }) async {
+    double total = 0;
+    final args = <String>[];
+    final filter = StringBuffer();
+    for (var i = 0; i < inputPaths.length; i++) {
+      total += (await probe(inputPaths[i])).durationSecs;
+      args.addAll(['-i', inputPaths[i]]);
+      filter.write(
+        '[$i:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$i];',
+      );
+    }
+    for (var i = 0; i < inputPaths.length; i++) {
+      filter.write('[a$i]');
+    }
+    filter.write('concat=n=${inputPaths.length}:v=0:a=1[a]');
+    args.addAll([
+      '-filter_complex',
+      filter.toString(),
+      '-map',
+      '[a]',
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '192k',
+      outputPath,
+    ]);
+    return _run(args, expectedSecs: total, onProgress: onProgress);
+  }
+
+  /// Converts or compresses an audio file to [extension] at [bitrateKbps].
+  Future<bool> convertAudio({
+    required String inputPath,
+    required String outputPath,
+    required String extension,
+    int bitrateKbps = 192,
+    void Function(double progress)? onProgress,
+  }) {
+    final codecArgs = switch (extension) {
+      'mp3' => ['-c:a', 'libmp3lame', '-b:a', '${bitrateKbps}k'],
+      'm4a' => ['-c:a', 'aac', '-b:a', '${bitrateKbps}k'],
+      'ogg' => ['-c:a', 'libvorbis', '-b:a', '${bitrateKbps}k'],
+      'wav' => ['-c:a', 'pcm_s16le'],
+      _ => ['-c:a', 'aac', '-b:a', '${bitrateKbps}k'],
+    };
+    return _run(
+      ['-i', inputPath, '-vn', ...codecArgs, outputPath],
+      inputPath: inputPath,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Runs an audio filter chain [audioFilter] on [inputPath] and writes MP3.
+  Future<bool> filterAudio({
+    required String inputPath,
+    required String outputPath,
+    required String audioFilter,
+    double? expectedSecs,
+    void Function(double progress)? onProgress,
+  }) => _run(
+    [
+      '-i',
+      inputPath,
+      '-vn',
+      '-af',
+      audioFilter,
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '192k',
+      outputPath,
+    ],
+    inputPath: inputPath,
+    expectedSecs: expectedSecs,
+    onProgress: onProgress,
+  );
+
+  /// Public helper for speed-changing audio using [_atempoChain].
+  String buildAtempoChain(double speed) => _atempoChain(speed);
 }

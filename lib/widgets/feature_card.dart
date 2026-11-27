@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// A card displayed on the home screen representing a feature.
+/// A card representing a tool, supporting both horizontal (2-column Home)
+/// and compact vertical (3-column All Tools) layouts.
 class FeatureCard extends StatefulWidget {
   final IconData? icon;
   final String? emoji;
@@ -8,6 +9,9 @@ class FeatureCard extends StatefulWidget {
   final String subtitle;
   final Color color;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool isFavorite;
+  final bool compact;
 
   const FeatureCard({
     super.key,
@@ -17,6 +21,9 @@ class FeatureCard extends StatefulWidget {
     required this.subtitle,
     required this.color,
     required this.onTap,
+    this.onLongPress,
+    this.isFavorite = false,
+    this.compact = false,
   }) : assert(icon != null || emoji != null);
 
   @override
@@ -25,20 +32,12 @@ class FeatureCard extends StatefulWidget {
 
 class _FeatureCardState extends State<FeatureCard>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 120),
-      vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(milliseconds: 110),
+    vsync: this,
+  );
+  late final Animation<double> _scale = Tween<double>(begin: 1.0, end: 0.96)
+      .animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
   @override
   void dispose() {
@@ -49,8 +48,26 @@ class _FeatureCardState extends State<FeatureCard>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final iconColor = isDark
+        ? Color.lerp(widget.color, Colors.white, 0.25)!
+        : widget.color;
+
+    final badge = Container(
+      width: widget.compact ? 38 : 38,
+      height: widget.compact ? 38 : 38,
+      decoration: BoxDecoration(
+        color: widget.color.withValues(alpha: isDark ? 0.22 : 0.14),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Center(
+        child: widget.icon != null
+            ? Icon(widget.icon, size: 20, color: iconColor)
+            : Text(widget.emoji!, style: const TextStyle(fontSize: 18)),
+      ),
+    );
+
     return GestureDetector(
       onTapDown: (_) => _controller.forward(),
       onTapUp: (_) {
@@ -58,107 +75,120 @@ class _FeatureCardState extends State<FeatureCard>
         widget.onTap();
       },
       onTapCancel: () => _controller.reverse(),
+      onLongPress: widget.onLongPress,
       child: ScaleTransition(
-        scale: _scaleAnimation,
+        scale: _scale,
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                widget.color.withValues(alpha: isDark ? 0.18 : 0.12),
-                isDark
-                    ? colorScheme.surfaceContainerLow
-                    : colorScheme.surfaceContainerLowest,
-              ],
-            ),
+            color: isDark ? cs.surfaceContainerLow : Colors.white,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: widget.color.withValues(alpha: isDark ? 0.30 : 0.22),
-              width: 1.2,
+              color: isDark
+                  ? cs.outlineVariant.withValues(alpha: 0.35)
+                  : const Color(0xFFE7DFF8),
             ),
             boxShadow: isDark
                 ? null
                 : [
                     BoxShadow(
-                      color: widget.color.withValues(alpha: 0.06),
+                      color: const Color(0xFF6D28D9).withValues(alpha: 0.06),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
                   ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.compact ? 9 : 10,
+            vertical: widget.compact ? 9 : 8,
+          ),
+          child: widget.compact
+              ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            widget.color.withValues(alpha: 0.28),
-                            widget.color.withValues(alpha: 0.14),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: widget.color.withValues(alpha: 0.25),
-                        ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        badge,
+                        if (widget.isFavorite)
+                          Icon(
+                            Icons.favorite_rounded,
+                            size: 14,
+                            color: Colors.pink.shade400,
+                          ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      widget.title,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontSize: 12,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        color: cs.onSurface,
                       ),
-                      child: Center(
-                        child: widget.icon != null
-                            ? Icon(
-                                widget.icon,
-                                size: 21,
-                                color: isDark
-                                    ? Color.lerp(widget.color, Colors.white, 0.28)
-                                    : widget.color,
-                              )
-                            : Text(
-                                widget.emoji!,
-                                style: const TextStyle(fontSize: 20),
-                              ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 10.5,
+                        color: cs.onSurface.withValues(alpha: 0.6),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    badge,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 12.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              color: cs.onSurface,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 10.8,
+                              height: 1.15,
+                              color: cs.onSurface.withValues(alpha: 0.62),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 2),
                     Icon(
-                      Icons.arrow_outward_rounded,
-                      size: 16,
-                      color: colorScheme.onSurface.withValues(alpha: 0.28),
+                      widget.isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.chevron_right_rounded,
+                      size: widget.isFavorite ? 14 : 16,
+                      color: widget.isFavorite
+                          ? Colors.pink.shade400
+                          : cs.onSurface.withValues(alpha: 0.45),
                     ),
                   ],
                 ),
-                const Spacer(),
-                Text(
-                  widget.title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: colorScheme.onSurface,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  widget.subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurface.withValues(alpha: 0.62),
-                    height: 1.25,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
         ),
       ),
     );

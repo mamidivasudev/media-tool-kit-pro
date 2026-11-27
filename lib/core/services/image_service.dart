@@ -456,6 +456,72 @@ class ImageService {
     }
   }
 
+  /// Encodes [input] as JPG under [maxBytes] by stepping quality down.
+  Future<bool> fitToKb({
+    required String input,
+    required String output,
+    required ImageFormat target,
+    required int maxBytes,
+  }) async {
+    const qualities = [92, 78, 65, 50, 35, 22, 12];
+    for (final q in qualities) {
+      final ok = await convert(
+        input: input,
+        output: output,
+        target: target,
+        quality: q,
+      );
+      if (!ok) return false;
+      final file = File(output);
+      if (await file.exists() && await file.length() <= maxBytes) {
+        return true;
+      }
+    }
+    return File(output).exists();
+  }
+
+  /// Pencil-sketch effect via grayscale + inverted blur color-dodge.
+  Future<bool> sketch({
+    required String input,
+    required String output,
+    required ImageFormat target,
+    int sigma = 12,
+  }) => _process(
+    input,
+    output,
+    target,
+    graph:
+        '{in}format=gray,split[a][b];[a]negate,gblur=sigma=$sigma[a];[b][a]blend=all_mode=dodge',
+    quality: 92,
+  );
+
+  /// Gaussian blur with [sigma].
+  Future<bool> blur({
+    required String input,
+    required String output,
+    required ImageFormat target,
+    double sigma = 10,
+  }) => _process(
+    input,
+    output,
+    target,
+    ops: 'gblur=sigma=${sigma.toStringAsFixed(1)}',
+    quality: 92,
+  );
+
+  /// High-contrast grayscale cleanup for scanned signatures on white paper.
+  Future<bool> enhanceSignature({
+    required String input,
+    required String output,
+    required ImageFormat target,
+  }) => _process(
+    input,
+    output,
+    target,
+    ops: 'format=gray,eq=contrast=2.2:brightness=0.12',
+    quality: 95,
+  );
+
   /// Runs one single-image FFmpeg job.
   ///
   /// [ops] is a linear filter chain. [graph] is a full filter graph that starts

@@ -172,6 +172,12 @@ abstract class BaseToolProvider extends ChangeNotifier implements ExportStatus {
     return storage.saveVideoToGallery(path);
   }
 
+  Future<bool> saveToDevice() async {
+    final path = _outputPath;
+    if (path == null) return false;
+    return storage.saveToDevice(path);
+  }
+
   Future<void> share() async {
     final path = _outputPath;
     if (path == null) return;

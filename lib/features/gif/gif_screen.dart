@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/utils/duration_utils.dart';
 import '../../providers/gif_provider.dart';
+import '../../widgets/media_scrub_preview.dart';
 import '../../widgets/tool_widgets.dart';
 
 class GifScreen extends StatelessWidget {
@@ -26,7 +27,14 @@ class GifScreen extends StatelessWidget {
           const SizedBox(height: 24),
           const Center(child: CircularProgressIndicator()),
         ] else if (p.videoDuration > 0) ...[
-          const SizedBox(height: 20),
+          if (p.inputPath != null) ...[
+            const SizedBox(height: 16),
+            VideoScrubPreview(
+              filePath: p.inputPath!,
+              positionSecs: p.start,
+            ),
+          ],
+          const SizedBox(height: 16),
           LabeledSlider(
             label: 'Start',
             valueText: DurationUtils.formatSeconds(p.start),

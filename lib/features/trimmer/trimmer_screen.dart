@@ -8,7 +8,7 @@ import '../../providers/trimmer_provider.dart';
 import '../../providers/merger_provider.dart';
 import '../../widgets/video_thumbnail.dart';
 import '../../widgets/progress_overlay.dart';
-import '../../widgets/tool_widgets.dart' show ResultPanel;
+import '../../widgets/tool_widgets.dart' show ResultPanel, FavoriteActionButton;
 import '../../widgets/parts_result.dart';
 import '../../core/utils/duration_utils.dart';
 import '../merger/merger_screen.dart' show InfoBanner, ErrorCard;
@@ -19,7 +19,10 @@ class TrimmerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Video Trimmer')),
+      appBar: AppBar(
+        title: const Text('Video Trimmer'),
+        actions: const [FavoriteActionButton(toolTitle: 'Video Trimmer')],
+      ),
       // SafeArea keeps the Export button above the phone's navigation bar.
       body: SafeArea(
         top: false,

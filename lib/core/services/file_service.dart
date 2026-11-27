@@ -59,6 +59,29 @@ class FileService {
     return result?.files.single.path;
   }
 
+  /// Picks multiple audio files.
+  Future<List<String>?> pickMultipleAudio() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.audio,
+      allowMultiple: true,
+    );
+    if (result == null) return null;
+    return result.files
+        .where((f) => f.path != null)
+        .map((f) => f.path!)
+        .toList();
+  }
+
+  /// Picks a subtitle file (.srt, .vtt, .ass).
+  Future<String?> pickSubtitle() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['srt', 'vtt', 'ass', 'ssa'],
+      allowMultiple: false,
+    );
+    return result?.files.single.path;
+  }
+
   /// Picks a video file of any supported format.
   Future<String?> pickAnyVideo() async {
     final result = await FilePicker.platform.pickFiles(

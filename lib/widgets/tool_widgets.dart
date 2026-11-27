@@ -3,14 +3,42 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/base_provider.dart';
+import '../providers/favorites_provider.dart';
 
 import 'progress_overlay.dart';
 import 'gallery_save_button.dart';
+import 'media_scrub_preview.dart';
 import 'shared_widgets.dart';
 import 'video_preview.dart';
 import 'video_thumbnail.dart';
 
 export '../providers/base_provider.dart' show ProcessingState;
+
+/// AppBar heart button to pin/unpin [toolTitle] in Favorites.
+class FavoriteActionButton extends StatelessWidget {
+  final String toolTitle;
+  const FavoriteActionButton({super.key, required this.toolTitle});
+
+  @override
+  Widget build(BuildContext context) {
+    FavoritesProvider? favs;
+    try {
+      favs = context.watch<FavoritesProvider>();
+    } catch (_) {
+      favs = null;
+    }
+    if (favs == null) return const SizedBox.shrink();
+    final isFav = favs.isFavorite(toolTitle);
+    return IconButton(
+      tooltip: isFav ? 'Remove from favorites' : 'Add to favorites',
+      icon: Icon(
+        isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        color: isFav ? Colors.pink.shade400 : null,
+      ),
+      onPressed: () => favs!.toggleFavorite(toolTitle),
+    );
+  }
+}
 
 /// Page frame used by the single-video tools: app bar, scrolling body,
 /// progress overlay while working, and an error card when something fails.
@@ -68,7 +96,10 @@ class ToolScaffold<T extends BaseToolProvider> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [FavoriteActionButton(toolTitle: title)],
+      ),
       body: SafeArea(
         top: false,
         child: Consumer<T>(
@@ -360,6 +391,39 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// Convenience wrapper around [LabeledSlider] with `title` and `valueLabel`.
+class SliderSection extends StatelessWidget {
+  final String title;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final int? divisions;
+  final ValueChanged<double> onChanged;
+
+  const SliderSection({
+    super.key,
+    required this.title,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    this.divisions,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => LabeledSlider(
+    label: title,
+    valueText: valueLabel,
+    value: value,
+    min: min,
+    max: max,
+    divisions: divisions,
+    onChanged: onChanged,
+  );
+}
+
 /// Slider with a label and a value on the right.
 class LabeledSlider extends StatelessWidget {
   final String label;
@@ -551,14 +615,20 @@ class _ResultPanelState extends State<ResultPanel> {
               color: Theme.of(context).colorScheme.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .outlineVariant
-                    .withValues(alpha: 0.4),
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.4),
               ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Image.file(File(widget.filePath), fit: BoxFit.contain),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (widget.kind == ResultKind.audio) ...[
+          AudioRangePreview(
+            filePath: widget.filePath,
+            label: 'Listen to output',
           ),
           const SizedBox(height: 12),
         ],

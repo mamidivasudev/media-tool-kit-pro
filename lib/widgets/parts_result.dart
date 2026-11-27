@@ -11,7 +11,7 @@ class PartsResult extends StatefulWidget {
   final List<String> paths;
   final String partLabel;
   final Future<bool> Function({void Function(double progress)? onProgress})
-      onSaveAll;
+  onSaveAll;
   final VoidCallback onEdit;
   final VoidCallback onShareAll;
   final void Function(String path) onSharePart;

@@ -5,7 +5,7 @@ import '../../providers/remove_audio_provider.dart';
 import '../../providers/merger_provider.dart';
 import '../../widgets/video_thumbnail.dart';
 import '../../widgets/progress_overlay.dart';
-import '../../widgets/tool_widgets.dart' show ResultPanel;
+import '../../widgets/tool_widgets.dart' show ResultPanel, FavoriteActionButton;
 import '../merger/merger_screen.dart' show InfoBanner, ErrorCard;
 
 class RemoveAudioScreen extends StatelessWidget {
@@ -14,7 +14,10 @@ class RemoveAudioScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Remove Audio')),
+      appBar: AppBar(
+        title: const Text('Remove Audio'),
+        actions: const [FavoriteActionButton(toolTitle: 'Remove Audio')],
+      ),
       body: SafeArea(
         top: false,
         child: Consumer<RemoveAudioProvider>(

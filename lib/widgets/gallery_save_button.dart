@@ -9,7 +9,7 @@ class GallerySaveButton extends StatefulWidget {
   final String failureMessage;
   final Future<bool> Function()? save;
   final Future<bool> Function(void Function(double progress) onProgress)?
-      saveWithProgress;
+  saveWithProgress;
   final Object? resetKey;
   final bool enabled;
   final ValueChanged<bool>? onBusyChanged;
@@ -81,8 +81,11 @@ class _GallerySaveButtonState extends State<GallerySaveButton>
       }
     } else {
       // The gallery API reports completion only. Reserve 100% for confirmed saves.
-      final intro = _progress.animateTo(.9,
-          duration: const Duration(milliseconds: 620), curve: Curves.easeOut);
+      final intro = _progress.animateTo(
+        .9,
+        duration: const Duration(milliseconds: 620),
+        curve: Curves.easeOut,
+      );
       try {
         saved = await widget.save!();
       } catch (_) {
@@ -91,7 +94,9 @@ class _GallerySaveButtonState extends State<GallerySaveButton>
       if (!mounted) return;
       if (saved) {
         try {
-          await intro.orCancel;
+          if (_progress.value < 0.9) {
+            await intro.orCancel;
+          }
           if (!mounted) return;
           await _progress
               .animateTo(1, duration: const Duration(milliseconds: 140))
@@ -109,19 +114,24 @@ class _GallerySaveButtonState extends State<GallerySaveButton>
     if (saved) {
       HapticFeedback.lightImpact();
     }
-    final failureReason =
-        saved ? null : StorageService.instance.consumeLastGalleryError();
+    final failureReason = saved
+        ? null
+        : StorageService.instance.consumeLastGalleryError();
     setState(() {
       _saving = false;
       if (saved) _saved = true;
     });
     widget.onBusyChanged?.call(false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(
-        saved ? widget.successMessage : (failureReason ?? widget.failureMessage),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? widget.successMessage
+              : (failureReason ?? widget.failureMessage),
+        ),
+        behavior: SnackBarBehavior.floating,
       ),
-      behavior: SnackBarBehavior.floating,
-    ));
+    );
   }
 
   @override
@@ -139,21 +149,30 @@ class _GallerySaveButtonState extends State<GallerySaveButton>
             animation: _progress,
             builder: (context, _) {
               final percent = (_progress.value * 100).floor();
-              return SizedBox(width: 128, child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Saving $percent%'),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(value: _progress.value, minHeight: 3,
-                    borderRadius: BorderRadius.circular(4)),
-                ],
-              ));
+              return SizedBox(
+                width: 128,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Saving $percent%'),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: _progress.value,
+                      minHeight: 3,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ],
+                ),
+              );
             },
           )
-        : Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(_saved ? Icons.check_rounded : Icons.save_alt_rounded),
-            const SizedBox(width: 8),
-            Text(_saved ? 'Saved to Gallery' : widget.label),
-          ]),
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_saved ? Icons.check_rounded : Icons.save_alt_rounded),
+              const SizedBox(width: 8),
+              Text(_saved ? 'Saved to Gallery' : widget.label),
+            ],
+          ),
   );
 }

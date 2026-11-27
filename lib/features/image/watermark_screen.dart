@@ -58,6 +58,23 @@ class _WatermarkScreenState extends State<WatermarkScreen> {
             ),
             onChanged: p.setText,
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              avatar: const Icon(Icons.schedule_rounded, size: 18),
+              label: const Text('Insert Timestamp'),
+              onPressed: p.isBusy
+                  ? null
+                  : () {
+                      final now = DateTime.now();
+                      final stamp =
+                          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} '
+                          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+                      _text.text = stamp;
+                      p.setText(stamp);
+                    },
+            ),
+          ),
           const SizedBox(height: 8),
           if (p.logoPath != null)
             ListTile(

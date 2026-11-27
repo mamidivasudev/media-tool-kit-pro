@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/services/ffmpeg_service.dart';
 import 'core/services/file_service.dart';
 import 'providers/theme_provider.dart';
+import 'providers/favorites_provider.dart';
 import 'providers/merger_provider.dart';
 import 'providers/remove_audio_provider.dart';
 import 'providers/extract_mp3_provider.dart';
@@ -32,6 +33,10 @@ import 'providers/image/image_frame_provider.dart';
 import 'providers/image/slideshow_provider.dart';
 import 'providers/image/passport_provider.dart';
 import 'providers/image/ocr_provider.dart';
+import 'providers/video_extra_providers.dart';
+import 'providers/audio_providers.dart';
+import 'providers/image/image_extra_providers.dart';
+import 'providers/doc_providers.dart';
 import 'features/home/home_screen.dart';
 
 void main() async {
@@ -44,6 +49,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => MergerProvider()),
         ChangeNotifierProvider(create: (_) => RemoveAudioProvider()),
         ChangeNotifierProvider(create: (_) => ExtractMp3Provider()),
@@ -71,6 +77,36 @@ void main() async {
         ChangeNotifierProvider(create: (_) => SlideshowProvider()),
         ChangeNotifierProvider(create: (_) => PassportProvider()),
         ChangeNotifierProvider(create: (_) => OcrProvider()),
+        ChangeNotifierProvider(create: (_) => VideoReverseProvider()),
+        ChangeNotifierProvider(create: (_) => VideoToImagesProvider()),
+        ChangeNotifierProvider(create: (_) => VideoCropProvider()),
+        ChangeNotifierProvider(create: (_) => VideoWatermarkProvider()),
+        ChangeNotifierProvider(create: (_) => VideoThumbnailProvider()),
+        ChangeNotifierProvider(create: (_) => AddSubtitlesProvider()),
+        ChangeNotifierProvider(create: (_) => VideoBlurProvider()),
+        ChangeNotifierProvider(create: (_) => VideoResolutionProvider()),
+        ChangeNotifierProvider(create: (_) => AudioTrimmerProvider()),
+        ChangeNotifierProvider(create: (_) => AudioMergerProvider()),
+        ChangeNotifierProvider(create: (_) => AudioCompressorProvider()),
+        ChangeNotifierProvider(create: (_) => AudioConverterProvider()),
+        ChangeNotifierProvider(create: (_) => RingtoneMakerProvider()),
+        ChangeNotifierProvider(create: (_) => VolumeBoosterProvider()),
+        ChangeNotifierProvider(create: (_) => AudioSpeedProvider()),
+        ChangeNotifierProvider(create: (_) => AudioReverseProvider()),
+        ChangeNotifierProvider(create: (_) => NoiseRemoverProvider()),
+        ChangeNotifierProvider(create: (_) => VocalRemoverProvider()),
+        ChangeNotifierProvider(create: (_) => ImageSketchProvider()),
+        ChangeNotifierProvider(create: (_) => ImageBlurProvider()),
+        ChangeNotifierProvider(create: (_) => ColourPickerProvider()),
+        ChangeNotifierProvider(create: (_) => ImageStitchProvider()),
+        ChangeNotifierProvider(create: (_) => BulkImageProvider()),
+        ChangeNotifierProvider(create: (_) => ImageBase64Provider()),
+        ChangeNotifierProvider(create: (_) => ExamPhotoProvider()),
+        ChangeNotifierProvider(create: (_) => SignatureResizerProvider()),
+        ChangeNotifierProvider(create: (_) => PhotoSignatureCombinerProvider()),
+        ChangeNotifierProvider(create: (_) => ExactSizePdfProvider()),
+        ChangeNotifierProvider(create: (_) => DocumentRedactionProvider()),
+        ChangeNotifierProvider(create: (_) => IdCardCombinerProvider()),
       ],
       child: const VideoToolkitApp(),
     ),
@@ -85,7 +121,7 @@ class VideoToolkitApp extends StatelessWidget {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, _) {
         return MaterialApp(
-          title: 'Media Toolkit Pro',
+          title: 'PocketEdit',
           debugShowCheckedModeBanner: false,
           themeMode: themeProvider.themeMode,
           theme: _buildTheme(Brightness.light),
@@ -113,24 +149,26 @@ class VideoToolkitApp extends StatelessWidget {
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
     final base = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF6366F1),
+      seedColor: const Color(0xFF7C3AED),
       brightness: brightness,
     );
     final colorScheme = isDark
         ? base.copyWith(
-            surface: const Color(0xFF0B0E14),
-            surfaceContainerLowest: const Color(0xFF07090E),
-            surfaceContainerLow: const Color(0xFF121621),
-            surfaceContainer: const Color(0xFF171C2A),
-            surfaceContainerHigh: const Color(0xFF1E2436),
-            surfaceContainerHighest: const Color(0xFF262D42),
+            primary: const Color(0xFF8B5CF6),
+            surface: const Color(0xFF0E0B1A),
+            surfaceContainerLowest: const Color(0xFF090712),
+            surfaceContainerLow: const Color(0xFF161226),
+            surfaceContainer: const Color(0xFF1D1833),
+            surfaceContainerHigh: const Color(0xFF251F40),
+            surfaceContainerHighest: const Color(0xFF2F2850),
           )
         : base.copyWith(
-            surface: const Color(0xFFF7F8FC),
+            primary: const Color(0xFF6D28D9),
+            surface: const Color(0xFFF3EEFF),
             surfaceContainerLowest: Colors.white,
-            surfaceContainerLow: const Color(0xFFF2F4FA),
-            surfaceContainer: const Color(0xFFEEF1F8),
-            surfaceContainerHigh: const Color(0xFFE5E9F3),
+            surfaceContainerLow: const Color(0xFFFAF8FF),
+            surfaceContainer: const Color(0xFFEDE7FE),
+            surfaceContainerHigh: const Color(0xFFE4DBFC),
           );
 
     return ThemeData(

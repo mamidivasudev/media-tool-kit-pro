@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../providers/merger_provider.dart';
 import '../../widgets/video_thumbnail.dart';
 import '../../widgets/progress_overlay.dart';
-import '../../widgets/tool_widgets.dart' show ResultPanel;
+import '../../widgets/tool_widgets.dart' show ResultPanel, FavoriteActionButton;
 
 class MergerScreen extends StatelessWidget {
   const MergerScreen({super.key});
@@ -15,6 +15,7 @@ class MergerScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Video Merger'),
         actions: [
+          const FavoriteActionButton(toolTitle: 'Video Merger'),
           Consumer<MergerProvider>(
             builder: (context, provider, _) => TextButton(
               onPressed: provider.selectedVideos.isNotEmpty
