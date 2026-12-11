@@ -251,9 +251,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       'PocketEdit',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontFamily: 'serif',
+                        fontSize: 21,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
+                        letterSpacing: 0.3,
+                        height: 1.1,
                       ),
                     ),
                     FittedBox(
@@ -1346,13 +1348,6 @@ class _CategoryBanner extends StatelessWidget {
           ],
       };
 
-  IconData get _leftIcon => switch (category) {
-        _Category.video => Icons.movie_creation_outlined,
-        _Category.audio => Icons.headphones_rounded,
-        _Category.image => Icons.photo_library_outlined,
-        _Category.docs => Icons.description_outlined,
-      };
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1383,8 +1378,6 @@ class _CategoryBanner extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                Icon(_leftIcon, color: Colors.white, size: 28),
-                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
