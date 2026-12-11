@@ -1,7 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Used only by the Link Downloader. -->
-    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="PocketEdit"
         android:name="${applicationName}"
