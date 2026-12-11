@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -135,9 +136,10 @@ class ColourPickerScreen extends StatelessWidget {
               final ratio = pr.imageWidth > 0 && pr.imageHeight > 0
                   ? pr.imageWidth / pr.imageHeight
                   : 1.0;
-              final w = constraints.maxWidth;
-              final h = (w / ratio).clamp(160.0, 380.0);
-              return GestureDetector(
+              // Shrink both sides together so the picture is never stretched.
+              final w = math.min(constraints.maxWidth, 380.0 * ratio);
+              final h = w / ratio;
+              final picker = GestureDetector(
                 onTapDown: (details) => pr.pickAt(
                   Offset(
                     details.localPosition.dx / w,
@@ -181,6 +183,7 @@ class ColourPickerScreen extends StatelessWidget {
                   ),
                 ),
               );
+              return Center(child: picker);
             },
           ),
           const SizedBox(height: 16),
@@ -198,7 +201,9 @@ class ColourPickerScreen extends StatelessWidget {
                 ),
               ),
               title: Text(
-                pr.pickedColor == null ? 'Tap image to pick colour' : pr.hexCode,
+                pr.pickedColor == null
+                    ? 'Tap image to pick colour'
+                    : pr.hexCode,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(pr.rgbCode),
@@ -230,7 +235,8 @@ class ImageStitchScreen extends StatelessWidget {
     return ToolScaffold<ImageStitchProvider>(
       title: 'Image Stitching',
       infoIcon: Icons.view_day_rounded,
-      infoText: 'Stitch screenshots or photos together vertically or horizontally.',
+      infoText:
+          'Stitch screenshots or photos together vertically or horizontally.',
       progressMessage: 'Stitching images...',
       children: (context, pr) => [
         FilledButton.tonalIcon(

@@ -186,7 +186,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _shareApp(BuildContext context) async {
     await Share.share(
-      'Check out PocketEdit – a powerful offline video, audio & image kit for Android!\n'
+      'Check out PocketEdit – a video, audio & image kit for Android!\n'
       'Merge, trim, compress, extract audio and more – all on your device!',
       subject: 'PocketEdit',
     );
@@ -210,9 +210,9 @@ class SettingsScreen extends StatelessWidget {
       children: const [
         SizedBox(height: 16),
         Text(
-          'A powerful offline video processing app built with Flutter and FFmpeg. '
+          'A video processing app built with Flutter and FFmpeg. '
           'Edit videos, audio and pictures, make PDFs and GIFs, and read text from images, all on your device '
-          'without any cloud or internet connection required.',
+          'without any cloud. Only the Link Downloader uses the internet.',
         ),
       ],
     );
@@ -437,9 +437,10 @@ class _PrivacyPolicySheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              '100% Offline Processing\n'
+              'On-device Processing\n'
               'PocketEdit processes all videos, audio, images, and documents locally on your device. '
-              'No files, metadata, or personal data are ever uploaded to external servers.\n\n'
+              'No files, metadata, or personal data are ever uploaded to external servers. '
+              'The Link Downloader connects to the website in the link you enter.\n\n'
               'Permissions\n'
               'The app only uses the system file picker for files you explicitly select and gallery write access when you tap Save to Gallery.\n\n'
               'Temporary Files\n'

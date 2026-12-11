@@ -210,7 +210,8 @@ class ExactSizeProvider extends BaseImageProvider {
             return false;
           }
           // The last attempt may have been too big; write the best one again.
-          return imageTools.compress(
+          // Awaited so [sized] is not deleted before it has been read.
+          return await imageTools.compress(
             input: sized,
             output: out,
             target: format,

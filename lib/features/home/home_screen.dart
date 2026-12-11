@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
+import '../download/download_screen.dart';
+import '../../providers/download_provider.dart';
 import '../../providers/base_provider.dart';
 import '../../providers/favorites_provider.dart';
 import '../../providers/compressor_provider.dart';
@@ -262,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Offline Studio · Video · Audio · Image · Docs',
+                        'Studio · Video · Audio · Image · Docs',
                         maxLines: 1,
                         style: TextStyle(
                           color: Color(0xFFE9D5FF),
@@ -766,6 +768,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   late final List<_FeatureItem> _features = [
+    _FeatureItem(
+      icon: Icons.download_rounded,
+      title: 'Link Downloader',
+      category: _Category.video,
+      subtitle: 'Save a file from a direct link',
+      color: Colors.blue,
+      screen: const DownloadScreen(),
+      status: (c) => c.read<DownloadProvider>(),
+      keywords: 'download url link save internet',
+    ),
     _FeatureItem(
       icon: Icons.merge_type_rounded,
       title: 'Video Merger',

@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
@@ -14,7 +16,8 @@ class ExamPhotoScreen extends StatelessWidget {
     return ToolScaffold<ExamPhotoProvider>(
       title: 'Exam Photo Maker',
       infoIcon: Icons.portrait_rounded,
-      infoText: 'Resize and compress photos to official SSC, UPSC, NEET, or GATE specs.',
+      infoText:
+          'Resize and compress photos to official SSC, UPSC, NEET, or GATE specs.',
       progressMessage: 'Preparing exam photo...',
       children: (context, pr) => [
         ImagePickSection(
@@ -64,7 +67,8 @@ class SignatureResizerScreen extends StatelessWidget {
     return ToolScaffold<SignatureResizerProvider>(
       title: 'Signature Resizer',
       infoIcon: Icons.gesture_rounded,
-      infoText: 'Clean up ink contrast and resize signatures to portal KB limits.',
+      infoText:
+          'Clean up ink contrast and resize signatures to portal KB limits.',
       progressMessage: 'Resizing signature...',
       children: (context, pr) => [
         ImagePickSection(
@@ -121,7 +125,8 @@ class PhotoSignatureCombinerScreen extends StatelessWidget {
     return ToolScaffold<PhotoSignatureCombinerProvider>(
       title: 'Photo & Signature',
       infoIcon: Icons.assignment_ind_rounded,
-      infoText: 'Combine your passport photo and signature into a single image.',
+      infoText:
+          'Combine your passport photo and signature into a single image.',
       progressMessage: 'Combining...',
       children: (context, pr) => [
         ImagePickSection(
@@ -151,7 +156,8 @@ class PhotoSignatureCombinerScreen extends StatelessWidget {
         ProcessButton(
           label: 'Combine',
           icon: Icons.assignment_ind_rounded,
-          enabled: pr.photoPath != null && pr.signaturePath != null && !pr.isBusy,
+          enabled:
+              pr.photoPath != null && pr.signaturePath != null && !pr.isBusy,
           onPressed: pr.process,
         ),
         if (pr.state == ProcessingState.done && pr.outputPath != null) ...[
@@ -241,7 +247,8 @@ class DocumentRedactionScreen extends StatefulWidget {
   const DocumentRedactionScreen({super.key});
 
   @override
-  State<DocumentRedactionScreen> createState() => _DocumentRedactionScreenState();
+  State<DocumentRedactionScreen> createState() =>
+      _DocumentRedactionScreenState();
 }
 
 class _DocumentRedactionScreenState extends State<DocumentRedactionScreen> {
@@ -270,32 +277,42 @@ class _DocumentRedactionScreenState extends State<DocumentRedactionScreen> {
               final ratio = pr.imageWidth > 0 && pr.imageHeight > 0
                   ? pr.imageWidth / pr.imageHeight
                   : 1.0;
-              final w = constraints.maxWidth;
-              final h = (w / ratio).clamp(180.0, 420.0);
-              return GestureDetector(
-                onPanStart: (d) => setState(() {
-                  _dragStart = Offset(
-                    d.localPosition.dx / w,
-                    d.localPosition.dy / h,
-                  );
-                  _dragCurrent = _dragStart;
-                }),
-                onPanUpdate: (d) => setState(() {
-                  _dragCurrent = Offset(
-                    d.localPosition.dx / w,
-                    d.localPosition.dy / h,
-                  );
-                }),
-                onPanEnd: (_) {
-                  if (_dragStart != null && _dragCurrent != null) {
-                    pr.addNormalizedBox(
-                      Rect.fromPoints(_dragStart!, _dragCurrent!),
-                    );
-                  }
-                  setState(() {
-                    _dragStart = null;
-                    _dragCurrent = null;
-                  });
+              // Shrink both sides together so the picture is never stretched.
+              final w = math.min(constraints.maxWidth, 420.0 * ratio);
+              final h = w / ratio;
+              Offset at(Offset local) => Offset(
+                (local.dx / w).clamp(0.0, 1.0),
+                (local.dy / h).clamp(0.0, 1.0),
+              );
+              final box = RawGestureDetector(
+                // Claims the finger at once, so dragging draws a box instead
+                // of scrolling the page.
+                gestures: {
+                  _DrawRecognizer:
+                      GestureRecognizerFactoryWithHandlers<_DrawRecognizer>(
+                        _DrawRecognizer.new,
+                        (r) => r
+                          ..onStart = (d) {
+                            setState(() {
+                              _dragStart = at(d.localPosition);
+                              _dragCurrent = _dragStart;
+                            });
+                          }
+                          ..onUpdate = (d) {
+                            setState(() => _dragCurrent = at(d.localPosition));
+                          }
+                          ..onEnd = (_) {
+                            if (_dragStart != null && _dragCurrent != null) {
+                              pr.addNormalizedBox(
+                                Rect.fromPoints(_dragStart!, _dragCurrent!),
+                              );
+                            }
+                            setState(() {
+                              _dragStart = null;
+                              _dragCurrent = null;
+                            });
+                          },
+                      ),
                 },
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -319,6 +336,7 @@ class _DocumentRedactionScreenState extends State<DocumentRedactionScreen> {
                   ),
                 ),
               );
+              return Center(child: box);
             },
           ),
           const SizedBox(height: 10),
@@ -357,6 +375,15 @@ class _DocumentRedactionScreenState extends State<DocumentRedactionScreen> {
         ],
       ],
     );
+  }
+}
+
+/// A drag recogniser that wins over the surrounding scroll view.
+class _DrawRecognizer extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
   }
 }
 

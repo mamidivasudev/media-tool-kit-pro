@@ -13,7 +13,7 @@ class CompressorScreen extends StatelessWidget {
       infoIcon: Icons.compress_rounded,
       infoText:
           'Reduce video file size by choosing a quality level '
-          'and, wjatoptionally, a smaller resolution.',
+          'and, optionally, a smaller resolution.',
       progressMessage: 'Compressing video...',
       children: (context, p) => [
         FilePickSection(

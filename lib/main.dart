@@ -37,6 +37,7 @@ import 'providers/video_extra_providers.dart';
 import 'providers/audio_providers.dart';
 import 'providers/image/image_extra_providers.dart';
 import 'providers/doc_providers.dart';
+import 'providers/download_provider.dart';
 import 'features/home/home_screen.dart';
 
 void main() async {
@@ -51,6 +52,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => FavoritesProvider()),
         ChangeNotifierProvider(create: (_) => MergerProvider()),
+        ChangeNotifierProvider(create: (_) => DownloadProvider()),
         ChangeNotifierProvider(create: (_) => RemoveAudioProvider()),
         ChangeNotifierProvider(create: (_) => ExtractMp3Provider()),
         ChangeNotifierProvider(create: (_) => SplitterProvider()),

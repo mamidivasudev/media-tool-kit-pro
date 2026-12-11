@@ -611,6 +611,8 @@ class _ResultPanelState extends State<ResultPanel> {
         if (widget.kind == ResultKind.image) ...[
           Container(
             width: double.infinity,
+            // A tall picture must not push Save and Share off the screen.
+            constraints: const BoxConstraints(maxHeight: 360),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLowest,
               borderRadius: BorderRadius.circular(14),
